@@ -1,0 +1,221 @@
+Negative controls of C5 logging L3g, run in $S/cp8/logimpl/g4nc (e980f5a5c + L3e r5 + L3f r5 + LOG-CHK + L3/L3g/patch.patch). Each mutation is reverted from g4. Full pytest output kept per control.
+
+== NC1 the warning removed
+69,70c69
+<                         _logger.warning('Search publication for %s did not complete (superseded or not current); its '
+<                                         'update is held until the next batch retries it', language)
+---
+>                         pass
+run: pytest tests/livehtml/test_maintenance_logging.py
+.F..                                                                     [100%]
+=================================== FAILURES ===================================
+____ test_a_pending_publication_that_returns_false_is_one_warning_and_held _____
+
+records = <function records.<locals>.<lambda> at 0x10c344e00>
+
+    def test_a_pending_publication_that_returns_false_is_one_warning_and_held(records):
+        published = []
+        pending = {'vi': 'update-1'}
+        work = maintenance.SearchMaintenance(pending, ['vi'], lambda code, update: published.append(update) or False)
+        try:
+            work.step()
+            assert _collect(work) == []
+            assert work.blocked == {'vi'} and pending == {'vi': 'update-1'}
+>           assert [(r.levelno, r.msg, r.args, r.exc_info) for r in records()] == [
+                (logging.WARNING, HELD, ('vi',), None)]
+E               AssertionError: assert [] == [(30, 'Search...'vi',), None)]
+E                 
+E                 Right contains one more item: (30, 'Search publication for %s did not complete (superseded or not current); its update is held until the next batch retries it', ('vi',), None)
+E                 Use -v to get more diff
+
+tests/livehtml/test_maintenance_logging.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_a_pending_publication_that_returns_false_is_one_warning_and_held
+1 failed, 3 passed in 0.46s
+
+== NC2 the warning at DEBUG
+69c69
+<                         _logger.warning('Search publication for %s did not complete (superseded or not current); its '
+---
+>                         _logger.debug('Search publication for %s did not complete (superseded or not current); its '
+run: pytest tests/livehtml/test_maintenance_logging.py
+.F..                                                                     [100%]
+=================================== FAILURES ===================================
+____ test_a_pending_publication_that_returns_false_is_one_warning_and_held _____
+
+records = <function records.<locals>.<lambda> at 0x10770cd50>
+
+    def test_a_pending_publication_that_returns_false_is_one_warning_and_held(records):
+        published = []
+        pending = {'vi': 'update-1'}
+        work = maintenance.SearchMaintenance(pending, ['vi'], lambda code, update: published.append(update) or False)
+        try:
+            work.step()
+            assert _collect(work) == []
+            assert work.blocked == {'vi'} and pending == {'vi': 'update-1'}
+>           assert [(r.levelno, r.msg, r.args, r.exc_info) for r in records()] == [
+                (logging.WARNING, HELD, ('vi',), None)]
+E               AssertionError: assert [(10, 'Search...'vi',), None)] == [(30, 'Search...'vi',), None)]
+E                 
+E                 At index 0 diff: (10, 'Search publication for %s did not complete (superseded or not current); its update is held until the next batch retries it', ('vi',), None) != (30, 'Search publication for %s did not complete (superseded or not current); its update is held until the next batch retries it', ('vi',), None)
+E                 Use -v to get more diff
+
+tests/livehtml/test_maintenance_logging.py:43: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    livehtml.maintenance:maintenance.py:69 Search publication for vi did not complete (superseded or not current); its update is held until the next batch retries it
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_a_pending_publication_that_returns_false_is_one_warning_and_held
+1 failed, 3 passed in 0.31s
+
+== NC3 a superseded False logs too
+62a63,64
+>                 if completed is False and not is_still_pending:
+>                     _logger.warning("Search publication for %s did not complete", language)
+run: pytest tests/livehtml/test_maintenance_logging.py
+..F.                                                                     [100%]
+=================================== FAILURES ===================================
+__________ test_a_superseded_publication_that_returns_false_is_silent __________
+
+records = <function records.<locals>.<lambda> at 0x107bf0f60>
+
+    def test_a_superseded_publication_that_returns_false_is_silent(records):
+        pending = {'vi': 'update-1'}
+        work = maintenance.SearchMaintenance(pending, ['vi'], lambda code, update: False)
+        try:
+            work.step()
+            wait([work.active.future])
+            pending['vi'] = 'update-2'   # a newer update arrived (on the owning thread) before the result is collected
+            assert work.step(schedule=False) == []
+            assert work.blocked == set() and pending == {'vi': 'update-2'}
+        finally:
+            work.executor.shutdown(wait=True)
+>       assert records() == []
+E       assert [<LogRecord: ...ot complete">] == []
+E         
+E         Left contains one more item: <LogRecord: livehtml.maintenance, 30, /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/g4nc/tools/livehtml/maintenance.py, 64, "Search publication for %s did not complete">
+E         Use -v to get more diff
+
+tests/livehtml/test_maintenance_logging.py:64: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  livehtml.maintenance:maintenance.py:64 Search publication for vi did not complete
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_a_superseded_publication_that_returns_false_is_silent
+1 failed, 3 passed in 0.38s
+
+== NC4 the warning with exc_info
+70c70
+<                                         'update is held until the next batch retries it', language)
+---
+>                                         'update is held until the next batch retries it', language, exc_info=True)
+run: pytest tests/livehtml/test_maintenance_logging.py
+.F..                                                                     [100%]
+=================================== FAILURES ===================================
+____ test_a_pending_publication_that_returns_false_is_one_warning_and_held _____
+
+records = <function records.<locals>.<lambda> at 0x107aacd50>
+
+    def test_a_pending_publication_that_returns_false_is_one_warning_and_held(records):
+        published = []
+        pending = {'vi': 'update-1'}
+        work = maintenance.SearchMaintenance(pending, ['vi'], lambda code, update: published.append(update) or False)
+        try:
+            work.step()
+            assert _collect(work) == []
+            assert work.blocked == {'vi'} and pending == {'vi': 'update-1'}
+>           assert [(r.levelno, r.msg, r.args, r.exc_info) for r in records()] == [
+                (logging.WARNING, HELD, ('vi',), None)]
+E               AssertionError: assert [(30, 'Search... None, None))] == [(30, 'Search...'vi',), None)]
+E                 
+E                 At index 0 diff: (30, 'Search publication for %s did not complete (superseded or not current); its update is held until the next batch retries it', ('vi',), (None, None, None)) != (30, 'Search publication for %s did not complete (superseded or not current); its update is held until the next batch retries it', ('vi',), None)
+E                 Use -v to get more diff
+
+tests/livehtml/test_maintenance_logging.py:43: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  livehtml.maintenance:maintenance.py:69 Search publication for vi did not complete (superseded or not current); its update is held until the next batch retries it
+NoneType: None
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_a_pending_publication_that_returns_false_is_one_warning_and_held
+1 failed, 3 passed in 0.31s
+
+== NC5 the logger through the Sphinx adapter (LOG-CHK)
+6c6,7
+< _logger = logging.getLogger(__name__)
+---
+> from sphinx.util.logging import getLogger as _sphinx_logger  # noqa: E402
+> _logger = _sphinx_logger(__name__)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________________ ArchitectureTests.test_i_logging _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_i_logging>
+
+    def test_i_logging(self):
+>       self._assert_clean('logging')
+
+tests/architecture/test_architecture.py:1691: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1655: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["Sphinx logger in livehtml.maintenance::<[173 chars]-1)"]
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   "Sphinx logger in livehtml.maintenance::<module>, lines [7]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)"
+E   
+E   - []
+E   + ['Sphinx logger in livehtml.maintenance::<module>, lines [7]: this module runs '
+E   +  'outside Sphinx (not in the import closure of conf); use '
+E   +  "logging.getLogger(__name__), so that its records stay off Sphinx's -W stream "
+E   +  '(LR-1)'] : Sphinx logger in livehtml.maintenance::<module>, lines [7]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+1 failed in 2.46s
+
+== NC6 review G11: the root logger
+6c6
+< _logger = logging.getLogger(__name__)
+---
+> _logger = logging.getLogger()
+run: pytest tests/livehtml/test_maintenance_logging.py
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+________ test_the_publication_logger_is_the_modules_own_project_logger _________
+
+    def test_the_publication_logger_is_the_modules_own_project_logger():
+        """Review S-2: a project logger (livehtml is in PROJECT_LOGGER_NAMESPACES), not the root or an unlisted name."""
+>       assert maintenance._logger.name == 'livehtml.maintenance'
+E       AssertionError: assert 'root' == 'livehtml.maintenance'
+E         
+E         - livehtml.maintenance
+E         + root
+
+tests/livehtml/test_maintenance_logging.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_the_publication_logger_is_the_modules_own_project_logger
+1 failed, 3 passed in 0.28s
+
+== NC7 review G6: a name outside the project namespaces
+6c6
+< _logger = logging.getLogger(__name__)
+---
+> _logger = logging.getLogger('maintenance')
+run: pytest tests/livehtml/test_maintenance_logging.py
+F...                                                                     [100%]
+=================================== FAILURES ===================================
+________ test_the_publication_logger_is_the_modules_own_project_logger _________
+
+    def test_the_publication_logger_is_the_modules_own_project_logger():
+        """Review S-2: a project logger (livehtml is in PROJECT_LOGGER_NAMESPACES), not the root or an unlisted name."""
+>       assert maintenance._logger.name == 'livehtml.maintenance'
+E       AssertionError: assert 'maintenance' == 'livehtml.maintenance'
+E         
+E         - livehtml.maintenance
+E         + maintenance
+
+tests/livehtml/test_maintenance_logging.py:19: AssertionError
+=========================== short test summary info ============================
+FAILED tests/livehtml/test_maintenance_logging.py::test_the_publication_logger_is_the_modules_own_project_logger
+1 failed, 3 passed in 0.30s
+
+All mutations reverted (g4nc equals g4).

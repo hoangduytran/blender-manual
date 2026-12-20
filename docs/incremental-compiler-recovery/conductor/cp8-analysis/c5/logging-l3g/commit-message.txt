@@ -1,0 +1,29 @@
+CP8 C5 logging L3g: a search publication held after returning False is a WARNING
+
+When a background search publication returned False while its update was
+still the pending one (its input superseded, or a compact-mode replay
+error; I/O errors raise), SearchMaintenance.step blocked the language until
+the next batch's retry and reported nothing. It now logs one WARNING
+record naming the language. There is no traceback, since there is no
+exception, and no failed-batch line or counter: it is not a failed batch,
+and the watcher's parsers must not count it. A superseded update that
+returns False stays silent, as before. Nothing parses this path (L3d
+review N3).
+
+Introduced: livehtml.maintenance's stdlib logger and its one WARNING;
+  tests/livehtml/test_maintenance_logging.py (4 tests).
+Superseded: the silent block.
+Removed: nothing else.
+Remains, and why: the record does not say which False case occurred:
+  input superseded (the cache's receipt or PO moved on, or the PO changed
+  under the index) or a compact-mode replay error. That would need publish
+  to return a reason, a behaviour change. One WARNING per retried batch
+  while the update stays pending (bounded by batches).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: the held
+  publication's WARNING and its retry, the logger's project name, a
+  silent superseded False, and a
+  silent success.
+Unnecessary complexity or duplication: none.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

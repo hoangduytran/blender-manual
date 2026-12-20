@@ -1,0 +1,10 @@
+modules 131 sphinx side 74
+sphinx logger SIDE common.scratch [47]
+sphinx logger SIDE ext.404 [41, 56, 26]
+sphinx logger SIDE ext.i18n_shards [50]
+sphinx logger SIDE ext.peertube [10]
+sphinx logger SIDE ext.repeatable_builder [80]
+sphinx logger SIDE ext.search_index_builder [76]
+sphinx logger SIDE ext.shared_assets [76]
+sphinx logger SIDE search.index_builder [30]
+sphinx logger SIDE search.index_loader [32]

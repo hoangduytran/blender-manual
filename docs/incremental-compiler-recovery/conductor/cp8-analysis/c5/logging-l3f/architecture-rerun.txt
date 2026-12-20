@@ -1,0 +1,4 @@
+## architecture tests alone after run 1's timing failure, 2026-12-20 09:38:35, uptime:  9:38  up 7 days, 23:05, 7 users, load averages: 9.61 28.46 25.96
+..................................................                       [100%]
+50 passed in 22.26s
+exit 0

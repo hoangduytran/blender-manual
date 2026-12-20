@@ -1,0 +1,35 @@
+CP8 C5 LOG-CHK: check i sees root logging calls and Sphinx loggers outside Sphinx
+
+Closes the check-i gaps that earlier reviews left open:
+- logging.info(...) and its siblings (through the module or imported by
+  name) run basicConfig() when the root has no handler and log through the
+  root logger. They now count as configuration, so they are rejected at
+  import time and outside the owner, and as obtaining a stdlib logger, so
+  they are rejected on the Sphinx side and in exempt modules
+  (L3b review N1).
+- A module outside conf's import closure that obtains a Sphinx logger is
+  rejected: the converse of LR-1 (L3d review N1, L3f review N1).
+- The docstring lists the forms the check cannot detect (L3b review N2).
+- A planted test pins the logger-assignment pass to every node of a module
+  (R66 review N2).
+The real tree already complies: no baseline, exception or ceiling changes.
+
+Introduced: _LOGGING_ROOT_CALLS, _LoggingNames.root_calls and
+  is_root_call, the sphinx_logger site kind and its message; 5 tests.
+Superseded: nothing; the rules are extended in place, in the same walk.
+Removed: nothing.
+Remains, and why: the forms listed as not detectable (attribute-held
+  loggers, getattr/importlib, Logger("x"), logging.root used to log,
+  sphinx.util.logging through sphinx/util attributes, logging bound only by
+  import logging.handlers; a shadowing parameter is a false positive):
+  reviews cover them. Open: test_runs_quickly's load sensitivity (L3b
+  review N5) is left to the serialised suite runner and LG-1.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: root calls as
+  configuration and as a logger (Sphinx side, exempt modules), every
+  level function, a late import, a Sphinx
+  logger outside Sphinx, and a late, nested logger assignment.
+Unnecessary complexity or duplication: none; one predicate and one site
+  kind in the existing pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

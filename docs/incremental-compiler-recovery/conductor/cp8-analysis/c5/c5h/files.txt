@@ -1,0 +1,9 @@
+tests/architecture/test_architecture.py
+tests/translations/test_durability.py
+tests/translations/test_incremental_compiler_native.py
+tests/translations/test_mihr_authoritative_faults.py
+tests/translations/test_mihr_english.py
+tools/common/durability.py
+tools/translations/environment_git.py
+tools/translations/mihr_english.py
+tools/translations/mihr_multi_render.py

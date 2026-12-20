@@ -1,0 +1,66 @@
+CP8 C5h: one stage-and-publish mechanism in common.durability
+
+The English edit lane and the multi-document lane each kept their own staged write and version-checked
+rename (mihr_english._stage/_replace/_stat, mihr_multi_render._write_stage's body/_sync/_publish). Both
+now use the durability owner:
+
+- stage_file(path, destination, writer, *, text=False): exclusive create (no existing name or link is
+  opened), the destination's permission bits when it exists, the writer, data synced. The native index
+  update (shared by both lanes) uses it in text mode.
+- publish_staged(stage, target, before): the target must still be the version it was staged against
+  (previous_version; None: still absent, in a directory that is its own resolved path), and the stage on
+  its device; then os.replace. It returns the
+  new file_version. The directory is synced by each caller once after its batch, as before.
+- replace_file gains nofollow, passed to its own sync_directory. environment_git.write_native_environment
+  uses it (decision D7, option b) instead of sync_parent=False plus fsync_path(directory=True): same
+  durability, and a symbolic link in place of the doctree directory still fails the caller.
+
+Behaviour: the English lane now checks the device before any rename (it failed with EXDEV during the
+batch before) and refuses a linked or non-canonical target. That refusal is proven not to change any
+production publication (D3, architecture review §5a): Sphinx resolves outdir and doctreedir, and
+BuildConfig.from_inputs resolves the project and build roots, so every English target is canonical even
+when the build is reached through a symbolic link; publish_staged only lstats the stage (the C5h-0
+latency stage under /var -> /private/var failed with file_version). A missing multi-document destination
+is refused at publication (as before through file_version) instead of at staging. The multi-document
+profile phase sync_staged_file becomes stage_file and spans the write and the sync; nothing reads the old
+name. The English page Sphinx writes by path keeps its fsync_path from C5h-0.
+
+RENAMES 24 -> 21: mihr_english::_replace, mihr_multi_render::_publish and
+environment_git::write_native_environment leave the catalogue (the durability owner renames). Retired
+(qualified, generic names): mihr_english::_stage, ::_replace, ::_stat, mihr_multi_render::_publish,
+::_sync, and mihr_keys::PERMISSION_BITS (prewarmed_sphinx imports the owner's
+common.durability.PERMISSION_BITS: one permission mask); RETIRED_SYMBOLS floor 55 -> 61 (on the logging stack, 56f692ffd).
+
+Evidence: new tests: an English edit through a linked build root publishes the page, doctree,
+searchindex.js, Find and environment; an environment argument spelled through a link is refused before
+any write; publish_staged with before None publishes only while the target is absent; a linked target
+is refused and a linked stage published; a planted link at the stage name is not written through; a
+native environment through a linked doctree directory still fails; an absent target behind a linked
+parent is refused with nothing renamed; stage_file syncs once, after its last byte (binary and text),
+with the destination's bits; publish_edit syncs every replaced file's directory after its rename (a gap
+that predated C5h). The durability ports of the C3b
+tests now exercise stage_file/publish_staged. Fault injectors and sync fakes that hooked the old names
+follow the owner (mihr_multi_render.publish_staged; durability.sync_directory with its keyword).
+Negative controls (controls.py), all killed: before None as "anything goes", no device check, no
+identity check, no fchmod, the version taken before the rename, nofollow dropped in either place, the
+stage checked with file_version, the stage opened without exclusive create, the English identity back to
+catalogue_capture.signature, a private rename planted in either lane, no parent check for an absent
+target, stage_file without its sync or syncing before flush, either English directory sync removed.
+
+Introduced: common.durability.stage_file, publish_staged, PERMISSION_BITS (moved from mihr_keys: common
+  cannot import translations); replace_file's nofollow; eight tests.
+Superseded: the two lanes' stage writers and version-checked renames; write_native_environment's
+  separate directory sync.
+Removed: mihr_english._stage, _replace, _stat and its os/sync_fd/PERMISSION_BITS imports;
+  mihr_multi_render._sync, _publish and the body of _write_stage (now a three-line profiling wrapper)
+  and its file_version/sync_fd/PERMISSION_BITS imports; mihr_keys.PERMISSION_BITS; three RENAMES
+  entries. No parallel path.
+Remains, and why: prewarmed_sphinx._atomic_target_page.handle_page keeps its RENAMES entry (Sphinx
+  writes the page by path and the rename waits for its write proof); it takes the owner's
+  PERMISSION_BITS.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; the English, multi-document, edit-pin, fault and
+  environment Git tests pass with the shared helpers.
+Unnecessary complexity or duplication: none; two copies of each mechanism become one.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

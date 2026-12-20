@@ -1,0 +1,261 @@
+INFO  tools/check_source/check_image_names.py:35: CLI output
+INFO  tools/check_source/check_image_names.py:191: CLI output
+INFO  tools/check_source/check_image_names.py:193: CLI output
+INFO  tools/check_source/check_image_names.py:198: CLI output
+INFO  tools/check_source/check_images.py:39: CLI output
+INFO  tools/check_source/check_images.py:82: CLI output
+INFO  tools/check_source/check_images.py:86: CLI output
+INFO  tools/check_source/check_images.py:94: CLI output
+INFO  tools/check_source/check_images.py:100: CLI output
+INFO  tools/check_source/check_internal_links.py:124: CLI output
+INFO  tools/check_source/check_internal_links.py:166: CLI output
+INFO  tools/check_source/check_internal_links.py:171: CLI output
+INFO  tools/check_source/check_internal_links.py:173: CLI output
+INFO  tools/check_source/check_internal_links.py:175: CLI output
+INFO  tools/check_source/check_internal_links.py:231: CLI output
+INFO  tools/check_source/check_internal_links.py:236: CLI output
+INFO  tools/check_source/check_internal_links.py:245: CLI output
+INFO  tools/check_source/check_internal_links.py:248: CLI output
+INFO  tools/check_source/check_internal_links.py:250: CLI output
+INFO  tools/check_source/check_internal_links.py:258: CLI output
+INFO  tools/check_source/check_spelling.py:202: CLI output
+INFO  tools/check_source/check_spelling.py:213: CLI output
+INFO  tools/check_source/check_structure.py:25: CLI output
+INFO  tools/check_source/check_structure.py:41: CLI output
+INFO  tools/check_source/check_structure.py:67: CLI output
+INFO  tools/check_source/check_structure.py:69: CLI output
+INFO  tools/check_source/check_structure.py:71: CLI output
+INFO  tools/check_source/check_structure.py:73: CLI output
+INFO  tools/check_source/check_structure.py:118: CLI output
+INFO  tools/check_source/check_structure.py:123: CLI output
+INFO  tools/check_source/check_syntax.py:74: CLI output
+INFO  tools/check_source/check_syntax.py:103: CLI output
+INFO  tools/check_source/check_syntax.py:218: CLI output
+INFO  tools/check_source/check_syntax.py:221: CLI output
+INFO  tools/check_source/check_syntax.py:239: CLI output
+INFO  tools/check_source/check_syntax.py:249: CLI output
+INFO  tools/check_source/check_syntax.py:260: CLI output
+INFO  tools/check_source/rst_lint.py:145: CLI output
+INFO  tools/check_source/rst_lint.py:167: CLI output
+INFO  tools/check_source/rst_lint.py:171: CLI output
+INFO  tools/check_source/rst_lint.py:197: CLI output
+INFO  tools/check_source/rst_lint.py:203: CLI output
+INFO  tools/check_source/rst_lint.py:213: CLI output
+INFO  tools/check_source/rst_lint.py:216: CLI output
+INFO  tools/check_source/rst_lint.py:219: CLI output
+INFO  tools/check_source/rst_lint.py:221: CLI output
+INFO  tools/check_source/rst_lint.py:225: CLI output
+WARN  tools/incremental_build/document_removals.py:212: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/incremental_build/tracked_documents.py:18: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/incremental_build/tracked_documents.py:197: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+INFO  tools/launcher.py:195: CLI output
+INFO  tools/launcher.py:196: CLI output
+INFO  tools/launcher.py:198: CLI output
+INFO  tools/launcher.py:202: CLI output
+INFO  tools/launcher.py:205: CLI output
+INFO  tools/launcher.py:206: CLI output
+INFO  tools/launcher.py:207: CLI output
+INFO  tools/launcher.py:271: CLI output
+INFO  tools/launcher.py:286: CLI output
+INFO  tools/launcher.py:334: CLI output
+INFO  tools/launcher.py:345: CLI output
+INFO  tools/launcher.py:359: CLI output
+INFO  tools/launcher.py:362: CLI output
+INFO  tools/launcher.py:364: CLI output
+INFO  tools/launcher.py:374: CLI output
+INFO  tools/launcher.py:378: CLI output
+INFO  tools/launcher.py:380: CLI output
+INFO  tools/launcher.py:388: CLI output
+INFO  tools/launcher.py:414: CLI output
+INFO  tools/launcher.py:419: CLI output
+INFO  tools/launcher.py:431: CLI output
+INFO  tools/launcher.py:455: CLI output
+INFO  tools/launcher.py:457: CLI output
+INFO  tools/launcher.py:459: CLI output
+INFO  tools/launcher.py:464: CLI output
+INFO  tools/launcher.py:469: CLI output
+INFO  tools/launcher.py:470: CLI output
+INFO  tools/launcher.py:472: CLI output
+INFO  tools/launcher.py:473: CLI output
+INFO  tools/launcher.py:480: CLI output
+INFO  tools/launcher.py:553: CLI output
+INFO  tools/launcher.py:558: CLI output
+INFO  tools/launcher.py:565: CLI output
+INFO  tools/launcher.py:572: CLI output
+INFO  tools/launcher.py:577: CLI output
+INFO  tools/launcher.py:593: CLI output
+INFO  tools/launcher.py:625: CLI output
+WARN  tools/livehtml/english_edits.py:81: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/english_edits.py:99: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/english_edits.py:115: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/english_edits.py:119: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/english_edits.py:140: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/english_edits.py:149: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/serving.py:457: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/serving.py:509: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/serving.py:556: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/serving.py:625: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:420: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:430: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:499: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:527: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:576: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:616: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:730: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:753: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:761: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:970: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:980: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1048: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1071: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1073: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1130: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1156: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1163: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1168: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1180: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1182: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1209: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1214: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1231: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1323: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1463: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1526: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1530: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1581: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1588: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1593: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/livehtml/watcher.py:1663: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+INFO  tools/reduced_manual/fixture.py:711: CLI output
+WARN  tools/resources/image_geometry.py:412: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_command.py:64: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_command.py:73: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_sphinx_hook.py:347: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_sphinx_hook.py:351: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_sphinx_hook.py:362: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/resources/managed_sphinx_hook.py:413: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+INFO  tools/resources/prepared_tree.py:647: CLI output
+INFO  tools/resources/sphinx_static_assets.py:384: CLI output
+INFO  tools/resources/sphinx_static_assets.py:519: CLI output
+WARN  tools/search/heading_cache.py:173: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+ERROR tools/search/index_builder.py:427: print() in a Sphinx-side module: a diagnostic -> sphinx.util.logging.getLogger; a parsed line -> mark it '# stdout-contract'
+ERROR tools/search/index_builder.py:446: print() in a Sphinx-side module: a diagnostic -> sphinx.util.logging.getLogger; a parsed line -> mark it '# stdout-contract'
+ERROR tools/search/index_builder.py:463: print() in a Sphinx-side module: a diagnostic -> sphinx.util.logging.getLogger; a parsed line -> mark it '# stdout-contract'
+ERROR tools/search/index_builder.py:465: print() in a Sphinx-side module: a diagnostic -> sphinx.util.logging.getLogger; a parsed line -> mark it '# stdout-contract'
+INFO  tools/serve_docs.py:1414: CLI output
+WARN  tools/translations/compiler_receipt.py:621: print() in a module imported inside Sphinx (by build_files/extensions/i18n_shards.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:327: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:328: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:345: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:347: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:377: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:434: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:491: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:506: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:512: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:533: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:540: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_authority.py:633: print() in a module imported inside Sphinx (by manual/conf.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_git.py:334: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_git.py:373: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/environment_git.py:843: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_occurrences.py:263: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:115: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:517: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:683: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:788: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:790: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_multi_render.py:797: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_profile.py:25: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_repository.py:283: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/mihr_repository.py:579: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/pending_invalidations.py:233: print() in a module imported inside Sphinx (by build_files/extensions/i18n_shards.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+INFO  tools/translations/prewarmed_sphinx.py:280: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:527: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:531: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:536: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:539: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:589: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:766: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:980: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:984: CLI output
+INFO  tools/translations/prewarmed_sphinx.py:1060: CLI output
+WARN  tools/translations/private_git.py:121: print() in a library module: a diagnostic -> logging, or a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/render_acknowledgement.py:106: print() in a module imported inside Sphinx (by build_files/extensions/i18n_shards.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/render_acknowledgement.py:132: print() in a module imported inside Sphinx (by build_files/extensions/i18n_shards.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+WARN  tools/translations/render_acknowledgement.py:171: print() in a module imported inside Sphinx (by build_files/extensions/i18n_shards.py): a build diagnostic -> Sphinx logger; a parsed line -> mark it '# stdout-contract'
+INFO  tools/translations/report_translation_progress.py:119: CLI output
+INFO  tools/translations/report_translation_progress.py:120: CLI output
+INFO  tools/translations/smart_mo_compile.py:668: CLI output
+INFO  tools/translations/smart_mo_compile.py:1122: CLI output
+INFO  tools/translations/smart_mo_compile.py:1151: CLI output
+INFO  tools/translations/smart_mo_compile.py:1376: CLI output
+INFO  tools/translations/smart_mo_compile.py:1425: CLI output
+INFO  tools/translations/smart_mo_compile.py:1574: CLI output
+INFO  tools/translations/smart_mo_compile.py:1682: CLI output
+INFO  tools/translations/smart_mo_compile.py:1695: CLI output
+INFO  tools/translations/smart_mo_compile.py:1920: CLI output
+INFO  tools/translations/smart_mo_compile.py:1951: CLI output
+INFO  tools/translations/smart_mo_compile.py:1967: CLI output
+INFO  tools/translations/smart_mo_compile.py:1974: CLI output
+INFO  tools/translations/smart_mo_compile.py:2093: CLI output
+INFO  tools/translations/smart_mo_compile.py:2111: CLI output
+INFO  tools/translations/smart_mo_compile.py:2128: CLI output
+INFO  tools/translations/smart_mo_compile.py:2152: CLI output
+INFO  tools/utils_ide/open_quickfix_in_editor.py:52: CLI output
+INFO  tools/utils_ide/rst_find_reference.py:145: CLI output
+INFO  tools/utils_ide/rst_find_reference.py:161: CLI output
+INFO  tools/utils_ide/rst_find_reference.py:182: CLI output
+INFO  tools/utils_ide/rst_find_reference.py:190: CLI output
+INFO  tools/utils_ide/rst_find_reference.py:194: CLI output
+INFO  tools/utils_maintenance/blender_help_extract.py:247: CLI output
+INFO  tools/utils_maintenance/blender_help_extract.py:287: CLI output
+INFO  tools/utils_maintenance/blender_help_extract_extension.py:372: CLI output
+INFO  tools/utils_maintenance/blender_help_extract_extension.py:382: CLI output
+INFO  tools/utils_maintenance/generate_commit_summary.py:17: CLI output
+INFO  tools/utils_maintenance/generate_commit_summary.py:26: CLI output
+INFO  tools/utils_maintenance/generate_commit_summary.py:42: CLI output
+INFO  tools/utils_maintenance/generate_node_screenshots.py:52: CLI output
+INFO  tools/utils_maintenance/generate_node_screenshots.py:169: CLI output
+INFO  tools/utils_maintenance/generate_node_screenshots.py:172: CLI output
+INFO  tools/utils_maintenance/image_optimize.py:32: CLI output
+INFO  tools/utils_maintenance/image_optimize.py:59: CLI output
+INFO  tools/utils_maintenance/image_optimize.py:79: CLI output
+INFO  tools/utils_maintenance/image_optimize.py:89: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:231: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:232: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:286: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:287: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:301: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:303: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:304: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:305: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:330: CLI output
+INFO  tools/utils_maintenance/rst_batch_edit.py:334: CLI output
+INFO  tools/utils_maintenance/rst_map_title_level.py:122: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:114: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:126: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:146: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:182: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:212: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:231: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:242: CLI output
+INFO  tools/utils_maintenance/rst_remap.py:243: CLI output
+INFO  tools/utils_maintenance/update_screenshots.py:261: CLI output
+INFO  tools/utils_maintenance/update_screenshots.py:263: CLI output
+INFO  tools/utils_maintenance/update_screenshots.py:314: CLI output
+INFO  tools/utils_maintenance/update_screenshots.py:512: CLI output
+INFO  build_files/utils/checkout_locale.py:28: CLI output
+INFO  build_files/utils/checkout_locale.py:78: CLI output
+INFO  build_files/utils/checkout_locale.py:87: CLI output
+INFO  build_files/utils/checkout_locale.py:102: CLI output
+INFO  build_files/utils/checkout_locale.py:103: CLI output
+INFO  build_files/utils/checkout_locale.py:119: CLI output
+INFO  build_files/utils/checkout_locale.py:125: CLI output
+INFO  build_files/utils/checkout_locale.py:128: CLI output
+INFO  build_files/utils/make_update.py:33: CLI output
+INFO  build_files/utils/make_update.py:34: CLI output
+INFO  build_files/utils/make_update.py:35: CLI output
+INFO  build_files/utils/make_utils.py:20: CLI output
+
+4 error(s), 83 warning(s), 172 legitimate print() (CLI output or marked contracts)

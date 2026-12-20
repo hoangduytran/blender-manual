@@ -1,0 +1,580 @@
+Negative controls of CP8 C5 LOG-CHK, run in $S/cp8/logimpl/chk4nc (e980f5a5c + L3e r5 + L3f r5 + L3/LOG-CHK/patch.patch). Each mutation is reverted from chk4. Full pytest output kept per control.
+
+== NC1 root calls are no longer configuration
+1372c1372
+<             return True
+---
+>             pass
+run: pytest tests/architecture/test_architecture.py -k test_i_
+...F......F..F.                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_a_logging_import_late_and_deep_in_a_module_is_found __
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_logging_import_late_and_deep_in_a_module_is_found>
+
+    def test_i_a_logging_import_late_and_deep_in_a_module_is_found(self):
+        """LOG-CHK review N2: the import pass reads every node of the module, not a prefix of the walk."""
+        earlier = ''.join(f'value_{n} = [{n}, ({n}, {{"k": {n}}})]\n' for n in range(40))
+        graph = self._tree({'tools/pkg/late_import.py': (
+            earlier +
+            'def outer():\n'
+            '    class Holder:\n'
+            '        def method(self):\n'
+            '            import logging as late_logging\n'
+            '            late_logging.info("x")\n'   # a root call: found only through the import
+            '    return Holder\n')}, real=True)
+        problems = [p for p in logging_violations(graph) if 'pkg.late_import' in p]
+>       self.assertEqual(1, len(problems), problems)
+E       AssertionError: 1 != 0 : []
+
+tests/architecture/test_architecture.py:2098: AssertionError
+__ NegativeControls.test_i_every_module_level_logging_function_is_a_root_call __
+
+self = <test_architecture.NegativeControls testMethod=test_i_every_module_level_logging_function_is_a_root_call>
+
+    def test_i_every_module_level_logging_function_is_a_root_call(self):
+        """LOG-CHK review N1: each name of _LOGGING_ROOT_CALLS, through the module, configures."""
+        calls = ''.join(f'    logging.{name}({"20, " if name == "log" else ""}"x")\n'
+                        for name in sorted(_LOGGING_ROOT_CALLS))
+        graph = self._tree({'tools/pkg/levels.py': 'import logging\ndef helper():\n' + calls}, real=True)
+        self.assertEqual({'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'},
+                         _LOGGING_ROOT_CALLS)
+        problems = [p for p in logging_violations(graph) if 'pkg.levels' in p]
+>       self.assertEqual(1, len(problems), problems)
+E       AssertionError: 1 != 0 : []
+
+tests/architecture/test_architecture.py:2083: AssertionError
+_ NegativeControls.test_i_module_level_logging_calls_configure_and_obtain_the_root_logger _
+
+self = <test_architecture.NegativeControls testMethod=test_i_module_level_logging_calls_configure_and_obtain_the_root_logger>
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+>       self.assertEqual(2, len(rooted), rooted)
+E       AssertionError: 2 != 0 : []
+
+tests/architecture/test_architecture.py:2044: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_logging_import_late_and_deep_in_a_module_is_found
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_every_module_level_logging_function_is_a_root_call
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_module_level_logging_calls_configure_and_obtain_the_root_logger
+3 failed, 12 passed, 40 deselected in 13.17s
+
+== NC2 root calls are no longer a stdlib logger on the Sphinx side
+1447c1447
+<             stdlib = names.is_get_logger(node.func) or names.is_root_call(node)
+---
+>             stdlib = names.is_get_logger(node.func)
+run: pytest tests/architecture/test_architecture.py -k test_i_
+.............F.                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_module_level_logging_calls_configure_and_obtain_the_root_logger _
+
+self = <test_architecture.NegativeControls testMethod=test_i_module_level_logging_calls_configure_and_obtain_the_root_logger>
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+        self.assertEqual(2, len(rooted), rooted)
+        self.assertIn('at import time in pkg.rooted::<module>, lines [3]', rooted[0])
+        self.assertIn('outside common.process_logging in pkg.rooted::helper, lines [5, 6]', rooted[1])
+        builder = [p for p in problems if 'search.index_builder' in p]
+>       self.assertEqual(2, len(builder), builder)   # a configuration outside the owner, and a stdlib logger
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: 2 != 1 : ['Logging configured outside common.process_logging in search.index_builder::_planted, lines [606]: call configure_process_logging at the process entry point']
+
+tests/architecture/test_architecture.py:2048: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_module_level_logging_calls_configure_and_obtain_the_root_logger
+1 failed, 14 passed, 40 deselected in 13.43s
+
+== NC3 root calls are no longer a logger in an exempt module
+1454c1454
+<             if (stdlib or names.obtains_logger(node.func)) and exempt:
+---
+>             if names.obtains_logger(node.func) and exempt:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+.............F.                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_module_level_logging_calls_configure_and_obtain_the_root_logger _
+
+self = <test_architecture.NegativeControls testMethod=test_i_module_level_logging_calls_configure_and_obtain_the_root_logger>
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+        self.assertEqual(2, len(rooted), rooted)
+        self.assertIn('at import time in pkg.rooted::<module>, lines [3]', rooted[0])
+        self.assertIn('outside common.process_logging in pkg.rooted::helper, lines [5, 6]', rooted[1])
+        builder = [p for p in problems if 'search.index_builder' in p]
+        self.assertEqual(2, len(builder), builder)   # a configuration outside the owner, and a stdlib logger
+        self.assertTrue(builder[0].startswith('Logging configured outside common.process_logging in '
+                                              'search.index_builder::_planted'), builder)
+        self.assertTrue(builder[1].startswith('Stdlib logger in search.index_builder::_planted, lines ['), builder)
+        exempt = [p for p in problems if 'utils_maintenance.planted_cli' in p]
+>       self.assertEqual(['Logger obtained in utils_maintenance.planted_cli::<main>'],
+                         [p.split(', lines')[0] for p in exempt if p.startswith('Logger obtained')], exempt)
+E       AssertionError: Lists differ: ['Logger obtained in utils_maintenance.planted_cli::<main>'] != []
+E       
+E       First list contains 1 additional elements.
+E       First extra element 0:
+E       'Logger obtained in utils_maintenance.planted_cli::<main>'
+E       
+E       - ['Logger obtained in utils_maintenance.planted_cli::<main>']
+E       + [] : ['Logging configured outside common.process_logging in utils_maintenance.planted_cli::<main>, lines [3]: call configure_process_logging at the process entry point']
+
+tests/architecture/test_architecture.py:2053: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_module_level_logging_calls_configure_and_obtain_the_root_logger
+1 failed, 14 passed, 40 deselected in 13.20s
+
+== NC4 the Sphinx-outside rule removed
+1452c1452
+<             if names.is_sphinx_get_logger(node.func) and module not in sphinx_side and not exempt:
+---
+>             if False:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+....F..........                                                          [100%]
+=================================== FAILURES ===================================
+_________ NegativeControls.test_i_a_sphinx_logger_outside_sphinx_fails _________
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_sphinx_logger_outside_sphinx_fails>
+
+    def test_i_a_sphinx_logger_outside_sphinx_fails(self):
+        """L3d review N1, the converse of LR-1: serve_docs and the renderer use logging.getLogger."""
+        graph = self._tree({
+            'tools/serve_docs.py': '+\nfrom sphinx.util.logging import getLogger as _planted_get\n'
+                                   '_planted = _planted_get(__name__)\n',
+            'tools/translations/prewarmed_sphinx.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
+                                                      '    return sl.getLogger(__name__)\n',
+            'tools/search/index_loader.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
+                                            '_planted = _planted_sl.getLogger(__name__)\n',   # Sphinx side: allowed
+            'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
+                                                    '_log = get(__name__)\n'}, real=True)    # exempt: V5 only
+        problems = logging_violations(graph)
+        sphinx = [p for p in problems if p.startswith('Sphinx logger in ')]
+>       self.assertEqual(['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted'],
+                         [p.split()[3].rstrip(',') for p in sphinx], problems)
+E       AssertionError: Lists differ: ['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted'] != []
+E       
+E       First list contains 2 additional elements.
+E       First extra element 0:
+E       'serve_docs::<module>'
+E       
+E       - ['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted']
+E       + [] : ['Logger obtained in check_source.planted_sphinx::<module>, lines [2]: check_source is exempt from configuring logging only while it obtains no logger (LOGGING_MAIN_EXEMPTIONS); record its entry point in LOGGING_ENTRY_POINTS instead']
+
+tests/architecture/test_architecture.py:2069: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_sphinx_logger_outside_sphinx_fails
+1 failed, 14 passed, 40 deselected in 13.14s
+
+== NC5 the Sphinx-outside rule inverted (on the Sphinx side)
+1452c1452
+<             if names.is_sphinx_get_logger(node.func) and module not in sphinx_side and not exempt:
+---
+>             if names.is_sphinx_get_logger(node.func) and module in sphinx_side and not exempt:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+F...FFFF.....F.                                                          [100%]
+=================================== FAILURES ===================================
+_______________________ ArchitectureTests.test_i_logging _______________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_i_logging>
+
+    def test_i_logging(self):
+>       self._assert_clean('logging')
+
+tests/architecture/test_architecture.py:1691: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1655: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["Sphinx logger in common.scratch::<module[2579 chars]-1)"]
+E   
+E   Second list contains 12 additional elements.
+E   First extra element 0:
+E   "Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)"
+E   
+E   Diff is 2877 characters long. Set self.maxDiff to None to see it. : Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.404::gen_htaccess, lines [26]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.404::read_htaccess, lines [41]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.404::write_htaccess, lines [56]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.i18n_shards::<module>, lines [50]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.peertube::<module>, lines [10]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.repeatable_builder::<module>, lines [80]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.search_index_builder::<module>, lines [76]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in ext.shared_assets::<module>, lines [78]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in incremental_build.document_removals::<module>, lines [24]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+E   
+E   Sphinx logger in search.index_loader::<module>, lines [32]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)
+_________ NegativeControls.test_i_a_sphinx_logger_outside_sphinx_fails _________
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_sphinx_logger_outside_sphinx_fails>
+
+    def test_i_a_sphinx_logger_outside_sphinx_fails(self):
+        """L3d review N1, the converse of LR-1: serve_docs and the renderer use logging.getLogger."""
+        graph = self._tree({
+            'tools/serve_docs.py': '+\nfrom sphinx.util.logging import getLogger as _planted_get\n'
+                                   '_planted = _planted_get(__name__)\n',
+            'tools/translations/prewarmed_sphinx.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
+                                                      '    return sl.getLogger(__name__)\n',
+            'tools/search/index_loader.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
+                                            '_planted = _planted_sl.getLogger(__name__)\n',   # Sphinx side: allowed
+            'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
+                                                    '_log = get(__name__)\n'}, real=True)    # exempt: V5 only
+        problems = logging_violations(graph)
+        sphinx = [p for p in problems if p.startswith('Sphinx logger in ')]
+>       self.assertEqual(['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted'],
+                         [p.split()[3].rstrip(',') for p in sphinx], problems)
+E       AssertionError: Lists differ: ['serve_docs::<module>', 'translations.prew[19 chars]ted'] != ['common.scratch::<module>', 'ext.404::gen_[334 chars]le>']
+E       
+E       First differing element 0:
+E       'serve_docs::<module>'
+E       'common.scratch::<module>'
+E       
+E       Second list contains 10 additional elements.
+E       First extra element 2:
+E       'ext.404::read_htaccess'
+E       
+E       - ['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted']
+E       + ['common.scratch::<module>',
+E       +  'ext.404::gen_htaccess',
+E       +  'ext.404::read_htaccess',
+E       +  'ext.404::write_htaccess',
+E       +  'ext.i18n_shards::<module>',
+E       +  'ext.peertube::<module>',
+E       +  'ext.repeatable_builder::<module>',
+E       +  'ext.search_index_builder::<module>',
+E       +  'ext.shared_assets::<module>',
+E       +  'incremental_build.document_removals::<module>',
+E       +  'search.index_builder::<module>',
+E       +  'search.index_loader::<module>'] : ["Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::gen_htaccess, lines [26]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::read_htaccess, lines [41]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::write_htaccess, lines [56]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.i18n_shards::<module>, lines [50]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.peertube::<module>, lines [10]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.repeatable_builder::<module>, lines [80]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.search_index_builder::<module>, lines [76]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.shared_assets::<module>, lines [78]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in incremental_build.document_removals::<module>, lines [24]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_loader::<module>, lines [32, 196]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", 'Logger obtained in check_source.planted_sphinx::<module>, lines [2]: check_source is exempt from configuring logging only while it obtains no logger (LOGGING_MAIN_EXEMPTIONS); record its entry point in LOGGING_ENTRY_POINTS instead']
+
+tests/architecture/test_architecture.py:2069: AssertionError
+_________ NegativeControls.test_i_a_stdlib_logger_inside_sphinx_fails __________
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_stdlib_logger_inside_sphinx_fails>
+
+    def test_i_a_stdlib_logger_inside_sphinx_fails(self):
+        """LR-1: an extension or a module it imports (index_builder) keeps the Sphinx logger; serve_docs may not."""
+        stdlib_logger = '+\nimport logging as std_logging\n_planted = std_logging.getLogger(__name__)\n'
+        graph = self._tree({'tools/search/index_builder.py': stdlib_logger, 'tools/serve_docs.py': stdlib_logger,
+                            'build_files/extensions/peertube.py': '+\nfrom logging import getLogger\n'
+                                                                  '_planted = getLogger("x")\n'}, real=True)
+        problems = logging_violations(graph)
+>       self.assertEqual(2, len(problems), problems)
+E       AssertionError: 2 != 14 : ['Stdlib logger in ext.peertube::<module>, lines [150]: this module runs inside Sphinx; use sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)', 'Stdlib logger in search.index_builder::<module>, lines [605]: this module runs inside Sphinx; use sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)', "Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::gen_htaccess, lines [26]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::read_htaccess, lines [41]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::write_htaccess, lines [56]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.i18n_shards::<module>, lines [50]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.peertube::<module>, lines [10]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.repeatable_builder::<module>, lines [80]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.search_index_builder::<module>, lines [76]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.shared_assets::<module>, lines [78]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in incremental_build.document_removals::<module>, lines [24]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_loader::<module>, lines [32]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)"]
+
+tests/architecture/test_architecture.py:2023: AssertionError
+_ NegativeControls.test_i_an_entry_point_that_configures_late_or_calls_its_initializer_fails _
+
+self = <test_architecture.NegativeControls testMethod=test_i_an_entry_point_that_configures_late_or_calls_its_initializer_fails>
+
+    def test_i_an_entry_point_that_configures_late_or_calls_its_initializer_fails(self):
+        """Review N1/N2: the call is the first statement; get_pool only passes it as initializer=."""
+        compiler = (ROOT / 'tools/translations/smart_mo_compile.py').read_text(encoding='utf-8')
+        searcher = (ROOT / 'tools/search/index_searcher.py').read_text(encoding='utf-8')
+        call, pool = '    configure_process_logging()\n    try:\n', 'initializer=configure_process_logging)'
+        self.assertEqual((1, 1), (compiler.count(call), searcher.count(pool)))
+        graph = self._tree({
+            'tools/translations/smart_mo_compile.py': compiler.replace(call, '    x = 1\n' + call),
+            'tools/search/index_searcher.py': searcher.replace(pool, pool + '; configure_process_logging()')},
+            real=True)
+        problems = logging_violations(graph)
+>       self.assertEqual(2, len(problems), problems)
+E       AssertionError: 2 != 14 : ["Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::gen_htaccess, lines [26]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::read_htaccess, lines [41]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::write_htaccess, lines [56]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.i18n_shards::<module>, lines [50]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.peertube::<module>, lines [10]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.repeatable_builder::<module>, lines [80]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.search_index_builder::<module>, lines [76]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.shared_assets::<module>, lines [78]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in incremental_build.document_removals::<module>, lines [24]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_loader::<module>, lines [32]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", 'search.index_searcher::get_pool must only pass configure_process_logging as initializer=: calling it there would configure the parent process from library code', 'translations.smart_mo_compile::main does not call configure_process_logging() as its first statement: records before it would be lost or unformatted']
+
+tests/architecture/test_architecture.py:2010: AssertionError
+_____ NegativeControls.test_i_an_entry_point_that_stops_configuring_fails ______
+
+self = <test_architecture.NegativeControls testMethod=test_i_an_entry_point_that_stops_configuring_fails>
+
+    def test_i_an_entry_point_that_stops_configuring_fails(self):
+        """The negative control of the entry-point rule: serve_docs.main without its call."""
+        source = (ROOT / 'tools/serve_docs.py').read_text(encoding='utf-8')
+        call = '    """\n    configure_process_logging()\n'
+        self.assertEqual(1, source.count(call))
+        graph = self._tree({'tools/serve_docs.py': source.replace(call, '    """\n')}, real=True)
+        problems = logging_violations(graph)
+>       self.assertEqual(1, len(problems), problems)
+E       AssertionError: 1 != 13 : ["Sphinx logger in common.scratch::<module>, lines [49]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::gen_htaccess, lines [26]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::read_htaccess, lines [41]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.404::write_htaccess, lines [56]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.i18n_shards::<module>, lines [50]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.peertube::<module>, lines [10]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.repeatable_builder::<module>, lines [80]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.search_index_builder::<module>, lines [76]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in ext.shared_assets::<module>, lines [78]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in incremental_build.document_removals::<module>, lines [24]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in search.index_loader::<module>, lines [32]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", 'LOGGING_ENTRY_POINTS entry serve_docs::main no longer configures logging: every process entry point calls configure_process_logging first (or delete the entry if the process is gone)']
+
+tests/architecture/test_architecture.py:1955: AssertionError
+_ NegativeControls.test_i_module_level_logging_calls_configure_and_obtain_the_root_logger _
+
+self = <test_architecture.NegativeControls testMethod=test_i_module_level_logging_calls_configure_and_obtain_the_root_logger>
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+        self.assertEqual(2, len(rooted), rooted)
+        self.assertIn('at import time in pkg.rooted::<module>, lines [3]', rooted[0])
+        self.assertIn('outside common.process_logging in pkg.rooted::helper, lines [5, 6]', rooted[1])
+        builder = [p for p in problems if 'search.index_builder' in p]
+>       self.assertEqual(2, len(builder), builder)   # a configuration outside the owner, and a stdlib logger
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: 2 != 3 : ['Logging configured outside common.process_logging in search.index_builder::_planted, lines [606]: call configure_process_logging at the process entry point', 'Stdlib logger in search.index_builder::_planted, lines [606]: this module runs inside Sphinx; use sphinx.util.logging.getLogger so that Sphinx keeps its warnings, locations and -W (LR-1)', "Sphinx logger in search.index_builder::<module>, lines [30]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)"]
+
+tests/architecture/test_architecture.py:2048: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_i_logging
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_sphinx_logger_outside_sphinx_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_stdlib_logger_inside_sphinx_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_an_entry_point_that_configures_late_or_calls_its_initializer_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_an_entry_point_that_stops_configuring_fails
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_module_level_logging_calls_configure_and_obtain_the_root_logger
+6 failed, 9 passed, 40 deselected in 13.32s
+
+== NC6 R66 R5: the assignment pass reads half the nodes
+1324c1324
+<         for node in nodes:
+---
+>         for node in nodes[:len(nodes) // 2]:
+1491c1491
+<         for node in nodes:
+---
+>         for node in nodes[:len(nodes) // 2]:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+..F............                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_a_logger_assigned_late_and_deep_in_a_module_is_found _
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_logger_assigned_late_and_deep_in_a_module_is_found>
+
+    def test_i_a_logger_assigned_late_and_deep_in_a_module_is_found(self):
+        """R66 review N2: the assignment pass reads every node of the module, not a prefix of the walk."""
+        earlier = ''.join(f'value_{n} = [{n}, ({n}, {{"k": {n}}})]\n' for n in range(40))
+        graph = self._tree({'tools/pkg/late.py': (
+            'import logging\n' + earlier +
+            'def outer():\n'
+            '    class Holder:\n'
+            '        def method(self):\n'
+            '            _late = logging.getLogger("pkg.late")\n'
+            '            _late.addHandler(logging.NullHandler())\n'
+            '    return Holder\n')}, real=True)
+        problems = [p for p in logging_violations(graph) if 'pkg.late' in p]
+>       self.assertEqual(1, len(problems), problems)
+E       AssertionError: 1 != 0 : []
+
+tests/architecture/test_architecture.py:2113: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_logger_assigned_late_and_deep_in_a_module_is_found
+1 failed, 14 passed, 40 deselected in 14.66s
+
+== NC7 root calls lose the imported-name form
+1320c1320
+<                     elif alias.name in _LOGGING_ROOT_CALLS and node.module == 'logging':
+---
+>                     elif False:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+.............F.                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_module_level_logging_calls_configure_and_obtain_the_root_logger _
+
+self = <test_architecture.NegativeControls testMethod=test_i_module_level_logging_calls_configure_and_obtain_the_root_logger>
+
+    def test_i_module_level_logging_calls_configure_and_obtain_the_root_logger(self):
+        """L3b review N1: logging.info(...) and its siblings run basicConfig() when the root has no handler."""
+        graph = self._tree({
+            'tools/pkg/rooted.py': ('import logging\n'
+                                    'from logging import warning as warn_root\n'
+                                    'logging.info("x")\n'                       # 3: import time
+                                    'def helper(log):\n'
+                                    '    warn_root("x")\n'                      # 5: outside the owner
+                                    '    logging.log(20, "x")\n'                # 6
+                                    '    log.info("x")\n'                       # a logger parameter: not counted
+                                    '    logging.getLogger("pkg").info("x")\n'),  # a named logger: not counted
+            'tools/search/index_builder.py': '+\ndef _planted():\n    import logging as std\n    std.error("x")\n',
+            'tools/utils_maintenance/planted_cli.py': 'import logging\nif __name__ == "__main__":\n'
+                                                      '    logging.warning("x")\n'}, real=True)
+        problems = logging_violations(graph)
+        rooted = [p for p in problems if 'pkg.rooted' in p]
+        self.assertEqual(2, len(rooted), rooted)
+        self.assertIn('at import time in pkg.rooted::<module>, lines [3]', rooted[0])
+>       self.assertIn('outside common.process_logging in pkg.rooted::helper, lines [5, 6]', rooted[1])
+E       AssertionError: 'outside common.process_logging in pkg.rooted::helper, lines [5, 6]' not found in 'Logging configured outside common.process_logging in pkg.rooted::helper, lines [6]: call configure_process_logging at the process entry point'
+
+tests/architecture/test_architecture.py:2046: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_module_level_logging_calls_configure_and_obtain_the_root_logger
+1 failed, 14 passed, 40 deselected in 15.77s
+
+== NC8 the Sphinx-outside rule reports exempt modules too
+1452c1452
+<             if names.is_sphinx_get_logger(node.func) and module not in sphinx_side and not exempt:
+---
+>             if names.is_sphinx_get_logger(node.func) and module not in sphinx_side:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+....F..........                                                          [100%]
+=================================== FAILURES ===================================
+_________ NegativeControls.test_i_a_sphinx_logger_outside_sphinx_fails _________
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_sphinx_logger_outside_sphinx_fails>
+
+    def test_i_a_sphinx_logger_outside_sphinx_fails(self):
+        """L3d review N1, the converse of LR-1: serve_docs and the renderer use logging.getLogger."""
+        graph = self._tree({
+            'tools/serve_docs.py': '+\nfrom sphinx.util.logging import getLogger as _planted_get\n'
+                                   '_planted = _planted_get(__name__)\n',
+            'tools/translations/prewarmed_sphinx.py': '+\ndef _planted():\n    from sphinx.util import logging as sl\n'
+                                                      '    return sl.getLogger(__name__)\n',
+            'tools/search/index_loader.py': '+\nfrom sphinx.util import logging as _planted_sl\n'
+                                            '_planted = _planted_sl.getLogger(__name__)\n',   # Sphinx side: allowed
+            'tools/check_source/planted_sphinx.py': 'from sphinx.util.logging import getLogger as get\n'
+                                                    '_log = get(__name__)\n'}, real=True)    # exempt: V5 only
+        problems = logging_violations(graph)
+        sphinx = [p for p in problems if p.startswith('Sphinx logger in ')]
+>       self.assertEqual(['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted'],
+                         [p.split()[3].rstrip(',') for p in sphinx], problems)
+E       AssertionError: Lists differ: ['serve_docs::<module>', 'translations.prew[19 chars]ted'] != ['check_source.planted_sphinx::<module>', '[60 chars]ted']
+E       
+E       First differing element 0:
+E       'serve_docs::<module>'
+E       'check_source.planted_sphinx::<module>'
+E       
+E       Second list contains 1 additional elements.
+E       First extra element 2:
+E       'translations.prewarmed_sphinx::_planted'
+E       
+E       + ['check_source.planted_sphinx::<module>',
+E       +  'serve_docs::<module>',
+E       - ['serve_docs::<module>', 'translations.prewarmed_sphinx::_planted']
+E       ? ------------------------
+E       
+E       +  'translations.prewarmed_sphinx::_planted'] : ["Sphinx logger in check_source.planted_sphinx::<module>, lines [2]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in serve_docs::<module>, lines [1828]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", "Sphinx logger in translations.prewarmed_sphinx::_planted, lines [1099]: this module runs outside Sphinx (not in the import closure of conf); use logging.getLogger(__name__), so that its records stay off Sphinx's -W stream (LR-1)", 'Logger obtained in check_source.planted_sphinx::<module>, lines [2]: check_source is exempt from configuring logging only while it obtains no logger (LOGGING_MAIN_EXEMPTIONS); record its entry point in LOGGING_ENTRY_POINTS instead']
+
+tests/architecture/test_architecture.py:2069: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_sphinx_logger_outside_sphinx_fails
+1 failed, 14 passed, 40 deselected in 13.41s
+
+== NC9 review R4: debug, warn, exception and critical dropped
+473c473
+< _LOGGING_ROOT_CALLS = {'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'}
+---
+> _LOGGING_ROOT_CALLS = {'info', 'warning', 'error', 'log'}
+run: pytest tests/architecture/test_architecture.py -k test_i_
+..........F....                                                          [100%]
+=================================== FAILURES ===================================
+__ NegativeControls.test_i_every_module_level_logging_function_is_a_root_call __
+
+self = <test_architecture.NegativeControls testMethod=test_i_every_module_level_logging_function_is_a_root_call>
+
+    def test_i_every_module_level_logging_function_is_a_root_call(self):
+        """LOG-CHK review N1: each name of _LOGGING_ROOT_CALLS, through the module, configures."""
+        calls = ''.join(f'    logging.{name}({"20, " if name == "log" else ""}"x")\n'
+                        for name in sorted(_LOGGING_ROOT_CALLS))
+        graph = self._tree({'tools/pkg/levels.py': 'import logging\ndef helper():\n' + calls}, real=True)
+>       self.assertEqual({'debug', 'info', 'warning', 'warn', 'error', 'exception', 'critical', 'log'},
+                         _LOGGING_ROOT_CALLS)
+E       AssertionError: Items in the first set but not the second:
+E       'critical'
+E       'exception'
+E       'warn'
+E       'debug'
+
+tests/architecture/test_architecture.py:2080: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_every_module_level_logging_function_is_a_root_call
+1 failed, 14 passed, 40 deselected in 13.03s
+
+== NC10 review R6: the import pass reads half the nodes
+944c944
+<         for node in nodes:
+---
+>         for node in nodes[:len(nodes) // 2]:
+1297c1297
+<         for node in nodes:
+---
+>         for node in nodes[:len(nodes) // 2]:
+run: pytest tests/architecture/test_architecture.py -k test_i_
+...F...........                                                          [100%]
+=================================== FAILURES ===================================
+_ NegativeControls.test_i_a_logging_import_late_and_deep_in_a_module_is_found __
+
+self = <test_architecture.NegativeControls testMethod=test_i_a_logging_import_late_and_deep_in_a_module_is_found>
+
+    def test_i_a_logging_import_late_and_deep_in_a_module_is_found(self):
+        """LOG-CHK review N2: the import pass reads every node of the module, not a prefix of the walk."""
+        earlier = ''.join(f'value_{n} = [{n}, ({n}, {{"k": {n}}})]\n' for n in range(40))
+        graph = self._tree({'tools/pkg/late_import.py': (
+            earlier +
+            'def outer():\n'
+            '    class Holder:\n'
+            '        def method(self):\n'
+            '            import logging as late_logging\n'
+            '            late_logging.info("x")\n'   # a root call: found only through the import
+            '    return Holder\n')}, real=True)
+        problems = [p for p in logging_violations(graph) if 'pkg.late_import' in p]
+>       self.assertEqual(1, len(problems), problems)
+E       AssertionError: 1 != 0 : []
+
+tests/architecture/test_architecture.py:2098: AssertionError
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::NegativeControls::test_i_a_logging_import_late_and_deep_in_a_module_is_found
+1 failed, 14 passed, 40 deselected in 12.66s
+
+All mutations reverted (chk4nc equals chk4).

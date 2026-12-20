@@ -1,0 +1,38 @@
+CP8 C5 logging L3f: the environment Git failure is one stdout contract line; the renderer and index_builder log
+
+report_bootstrap_failure printed "LEVEL: message" on stderr and the bare
+message on stdout, and the prewarmed renderer printed it a third time (review
+LOG-2). By the Conductor's ruling (b) it is now one stdout line,
+"<LEVEL>: <message>", marked # stdout-contract for its consumer
+(tests/conductor/soak.py:431, a substring match). The severity is kept.
+
+The renderer's report is kept as a WARNING record with its exception on a
+stdlib logger (the renderer is not on the Sphinx side). In the common path it
+duplicates the watcher's line, a known and accepted duplicate: under a
+receipt pin the watcher opens the pin's store, and the renderer's record is
+then the only report of an unusable configured store.
+
+index_builder's four SEARCH lines (L3c review N5) are diagnostics that no
+tool reads, so they become INFO records of its logger. The search child
+configures logging, so they stay visible.
+
+Introduced: the stdout contract line with its level; prewarmed_sphinx's
+  logger and WARNING record; index_builder's INFO records;
+  tests/translations/test_prewarmed_environment_git_report.py (1 test) and
+  1 test in test_search_invalidation_native.py.
+Superseded: LOG-2's stderr and bare stdout copies; the renderer's print;
+  index_builder's four prints.
+Removed: the stderr print; the renderer's print (now a record); 4 prints.
+Remains, and why: the renderer's record duplicates the watcher's line in
+  the common path (accepted, Conductor ruling 2); migrating the soak
+  consumer to a record is a later increment. The stdout-contract marker
+  is enforced by check_prints, not by pytest (review N3).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: both levels as one
+  stdout line with an empty stderr; the renderer's WARNING with its
+  exception, through the standard library logger; the STAGE7 contract
+  prefix; and the SEARCH lines as INFO records, on both input paths.
+Unnecessary complexity or duplication: reduced; three prints of one failure
+  become one line plus one renderer record.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,899 @@
+Negative controls of C5 logging L3f, run in the disposable worktree $S/cp8/logimpl/l3f4nc (0ab5f056d + L3e r3 + L3/L3f/patch.patch). Each mutation is reverted from l3f4. Full pytest output kept per control.
+
+== NC1 the stderr copy restored
+332a333
+>     print(f"{level}: {message}", file=sys.stderr, flush=True)
+run: pytest tests/translations/test_environment_git_startup.py
+.FFF..F.FF....                                                           [100%]
+=================================== FAILURES ===================================
+_____ test_authoritative_failure_after_startup_is_one_error_line_on_stdout _____
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107d4f230>
+
+    def test_authoritative_failure_after_startup_is_one_error_line_on_stdout(capsys):
+        report_bootstrap_failure(_config(True), 'fr', OSError('disk full'), startup=False)
+        out, err = capsys.readouterr()
+        assert out == 'ERROR: LiveHTML environment Git unavailable for fr: disk full\n'
+>       assert err == ''
+E       AssertionError: assert 'ERROR: LiveH...: disk full\n' == ''
+E         
+E         + ERROR: LiveHTML environment Git unavailable for fr: disk full
+
+tests/translations/test_environment_git_startup.py:39: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[True] ____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107db9450>, startup = True
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+        assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+>       assert err == ''
+E       AssertionError: assert 'WARNING: Liv...port failed\n' == ''
+E         
+E         + WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:47: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[False] ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107dba210>, startup = False
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+        assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+>       assert err == ''
+E       AssertionError: assert 'WARNING: Liv...port failed\n' == ''
+E         
+E         + WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:47: AssertionError
+_______ test_only_authoritative_mode_repairs_an_unreadable_store[False] ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3870/test_only_authoritative_mode_r1')
+capsys = <_pytest.capture.CaptureFixture object at 0x107e4fad0>
+authoritative = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative', [True, False])
+    def test_only_authoritative_mode_repairs_an_unreadable_store(tmp_path, capsys, authoritative):
+        config, store, _ = _upkeep_config(tmp_path, authoritative=authoritative)
+        authority.bootstrap(config, 'vi', None, startup=False)
+        (store.repo / store.head_ref).write_text('corrupt\n')
+        capsys.readouterr()
+        authority.bootstrap(config, 'vi', None, startup=False)
+        out, err = capsys.readouterr()
+        if authoritative:
+            assert 'LiveHTML environment Git prepared vi' in out and not err
+        else:
+>           assert out.startswith('WARNING: LiveHTML environment Git unavailable for vi') and not err
+E           assert (True and not "WARNING: LiveHTML environment Git unavailable for vi: Cannot read the private environment ref: fatal: 'refs/environment/e84df916934fadd0/vi' - not a valid ref\n")
+E            +  where True = <built-in method startswith of str object at 0x107d0fdf0>('WARNING: LiveHTML environment Git unavailable for vi')
+E            +    where <built-in method startswith of str object at 0x107d0fdf0> = "WARNING: LiveHTML environment Git unavailable for vi: Cannot read the private environment ref: fatal: 'refs/environment/e84df916934fadd0/vi' - not a valid ref\n".startswith
+
+tests/translations/test_environment_git_startup.py:96: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_1')
+capsys = <_pytest.capture.CaptureFixture object at 0x1080898c0>
+authoritative = True, startup = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (True and not "ERROR: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3..._km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_1/checkout/build/doctrees/vi/environment.pickle'\n")
+E        +  where True = <built-in method startswith of str object at 0x107e4bdf0>('ERROR: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x107e4bdf0> = "ERROR: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3..._km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_1/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_2')
+capsys = <_pytest.capture.CaptureFixture object at 0x108014f50>
+authoritative = False, startup = True
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (True and not "WARNING: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/w..._km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_2/checkout/build/doctrees/vi/environment.pickle'\n")
+E        +  where True = <built-in method startswith of str object at 0x10802c880>('WARNING: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x10802c880> = "WARNING: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/w..._km0000gn/T/pytest-of-hdt/pytest-3870/test_a_failed_bootstrap_stops_2/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_environment_git_startup.py::test_authoritative_failure_after_startup_is_one_error_line_on_stdout
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[True]
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[False]
+FAILED tests/translations/test_environment_git_startup.py::test_only_authoritative_mode_repairs_an_unreadable_store[False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True]
+6 failed, 8 passed in 3.64s
+
+== NC2 the severity dropped from the contract line
+332c332
+<     print(f'{level}: {message}', flush=True)  # stdout-contract: tests/conductor/soak.py:431
+---
+>     print(message, flush=True)  # stdout-contract: tests/conductor/soak.py:431
+run: pytest tests/translations/test_environment_git_startup.py
+.FFF..F.FF....                                                           [100%]
+=================================== FAILURES ===================================
+_____ test_authoritative_failure_after_startup_is_one_error_line_on_stdout _____
+
+capsys = <_pytest.capture.CaptureFixture object at 0x10a173230>
+
+    def test_authoritative_failure_after_startup_is_one_error_line_on_stdout(capsys):
+        report_bootstrap_failure(_config(True), 'fr', OSError('disk full'), startup=False)
+        out, err = capsys.readouterr()
+>       assert out == 'ERROR: LiveHTML environment Git unavailable for fr: disk full\n'
+E       AssertionError: assert 'LiveHTML env...: disk full\n' == 'ERROR: LiveH...: disk full\n'
+E         
+E         - ERROR: LiveHTML environment Git unavailable for fr: disk full
+E         ? -------
+E         + LiveHTML environment Git unavailable for fr: disk full
+
+tests/translations/test_environment_git_startup.py:38: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[True] ____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x10a1f1450>, startup = True
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert 'LiveHTML env...port failed\n' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ---------
+E         + LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[False] ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x10a1f2210>, startup = False
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert 'LiveHTML env...port failed\n' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ---------
+E         + LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+_______ test_only_authoritative_mode_repairs_an_unreadable_store[False] ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3872/test_only_authoritative_mode_r1')
+capsys = <_pytest.capture.CaptureFixture object at 0x10a273d10>
+authoritative = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative', [True, False])
+    def test_only_authoritative_mode_repairs_an_unreadable_store(tmp_path, capsys, authoritative):
+        config, store, _ = _upkeep_config(tmp_path, authoritative=authoritative)
+        authority.bootstrap(config, 'vi', None, startup=False)
+        (store.repo / store.head_ref).write_text('corrupt\n')
+        capsys.readouterr()
+        authority.bootstrap(config, 'vi', None, startup=False)
+        out, err = capsys.readouterr()
+        if authoritative:
+            assert 'LiveHTML environment Git prepared vi' in out and not err
+        else:
+>           assert out.startswith('WARNING: LiveHTML environment Git unavailable for vi') and not err
+E           assert (False)
+E            +  where False = <built-in method startswith of str object at 0x10a24a430>('WARNING: LiveHTML environment Git unavailable for vi')
+E            +    where <built-in method startswith of str object at 0x10a24a430> = "LiveHTML environment Git unavailable for vi: Cannot read the private environment ref: fatal: 'refs/environment/f75822258cc45459/vi' - not a valid ref\n".startswith
+
+tests/translations/test_environment_git_startup.py:96: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3872/test_a_failed_bootstrap_stops_1')
+capsys = <_pytest.capture.CaptureFixture object at 0x10a4ade10>
+authoritative = True, startup = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (False)
+E        +  where False = <built-in method startswith of str object at 0x10a434930>('ERROR: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x10a434930> = "LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3sg7hx66..._km0000gn/T/pytest-of-hdt/pytest-3872/test_a_failed_bootstrap_stops_1/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3872/test_a_failed_bootstrap_stops_2')
+capsys = <_pytest.capture.CaptureFixture object at 0x10a425250>
+authoritative = False, startup = True
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (False)
+E        +  where False = <built-in method startswith of str object at 0x10a435110>('WARNING: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x10a435110> = "LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3sg7hx66..._km0000gn/T/pytest-of-hdt/pytest-3872/test_a_failed_bootstrap_stops_2/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_environment_git_startup.py::test_authoritative_failure_after_startup_is_one_error_line_on_stdout
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[True]
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[False]
+FAILED tests/translations/test_environment_git_startup.py::test_only_authoritative_mode_repairs_an_unreadable_store[False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True]
+6 failed, 8 passed in 3.27s
+
+== NC3 the contract line removed
+332d331
+<     print(f'{level}: {message}', flush=True)  # stdout-contract: tests/conductor/soak.py:431
+run: pytest tests/translations/test_environment_git_startup.py
+.FFF..F.FF....                                                           [100%]
+=================================== FAILURES ===================================
+_____ test_authoritative_failure_after_startup_is_one_error_line_on_stdout _____
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107a93230>
+
+    def test_authoritative_failure_after_startup_is_one_error_line_on_stdout(capsys):
+        report_bootstrap_failure(_config(True), 'fr', OSError('disk full'), startup=False)
+        out, err = capsys.readouterr()
+>       assert out == 'ERROR: LiveHTML environment Git unavailable for fr: disk full\n'
+E       AssertionError: assert '' == 'ERROR: LiveH...: disk full\n'
+E         
+E         - ERROR: LiveHTML environment Git unavailable for fr: disk full
+
+tests/translations/test_environment_git_startup.py:38: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[True] ____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107b0d450>, startup = True
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert '' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[False] ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x107b0e210>, startup = False
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert '' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+_______ test_only_authoritative_mode_repairs_an_unreadable_store[False] ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3873/test_only_authoritative_mode_r1')
+capsys = <_pytest.capture.CaptureFixture object at 0x107b8fad0>
+authoritative = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative', [True, False])
+    def test_only_authoritative_mode_repairs_an_unreadable_store(tmp_path, capsys, authoritative):
+        config, store, _ = _upkeep_config(tmp_path, authoritative=authoritative)
+        authority.bootstrap(config, 'vi', None, startup=False)
+        (store.repo / store.head_ref).write_text('corrupt\n')
+        capsys.readouterr()
+        authority.bootstrap(config, 'vi', None, startup=False)
+        out, err = capsys.readouterr()
+        if authoritative:
+            assert 'LiveHTML environment Git prepared vi' in out and not err
+        else:
+>           assert out.startswith('WARNING: LiveHTML environment Git unavailable for vi') and not err
+E           AssertionError: assert (False)
+E            +  where False = <built-in method startswith of str object at 0x101551788>('WARNING: LiveHTML environment Git unavailable for vi')
+E            +    where <built-in method startswith of str object at 0x101551788> = ''.startswith
+
+tests/translations/test_environment_git_startup.py:96: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3873/test_a_failed_bootstrap_stops_1')
+capsys = <_pytest.capture.CaptureFixture object at 0x107dc96a0>
+authoritative = True, startup = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       AssertionError: assert (False)
+E        +  where False = <built-in method startswith of str object at 0x101551788>('ERROR: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x101551788> = ''.startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3873/test_a_failed_bootstrap_stops_2')
+capsys = <_pytest.capture.CaptureFixture object at 0x107d51250>
+authoritative = False, startup = True
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       AssertionError: assert (False)
+E        +  where False = <built-in method startswith of str object at 0x101551788>('WARNING: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x101551788> = ''.startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_environment_git_startup.py::test_authoritative_failure_after_startup_is_one_error_line_on_stdout
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[True]
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[False]
+FAILED tests/translations/test_environment_git_startup.py::test_only_authoritative_mode_repairs_an_unreadable_store[False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True]
+6 failed, 8 passed in 3.20s
+
+== NC4 the levels swapped
+331c331
+<     level = 'ERROR' if config.environment_git_authoritative else 'WARNING'
+---
+>     level = 'WARNING' if config.environment_git_authoritative else 'ERROR'
+run: pytest tests/translations/test_environment_git_startup.py
+.FFF..F.FF....                                                           [100%]
+=================================== FAILURES ===================================
+_____ test_authoritative_failure_after_startup_is_one_error_line_on_stdout _____
+
+capsys = <_pytest.capture.CaptureFixture object at 0x1083df230>
+
+    def test_authoritative_failure_after_startup_is_one_error_line_on_stdout(capsys):
+        report_bootstrap_failure(_config(True), 'fr', OSError('disk full'), startup=False)
+        out, err = capsys.readouterr()
+>       assert out == 'ERROR: LiveHTML environment Git unavailable for fr: disk full\n'
+E       AssertionError: assert 'WARNING: Liv...: disk full\n' == 'ERROR: LiveH...: disk full\n'
+E         
+E         - ERROR: LiveHTML environment Git unavailable for fr: disk full
+E         ? ^ ^^^
+E         + WARNING: LiveHTML environment Git unavailable for fr: disk full
+E         ? ^^ ^^^^
+
+tests/translations/test_environment_git_startup.py:38: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[True] ____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x108449450>, startup = True
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert 'ERROR: LiveH...port failed\n' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ^^ ^^^^
+E         + ERROR: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ^ ^^^
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+___________ test_mirror_mode_only_warns_in_one_line_on_stdout[False] ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x10844a350>, startup = False
+
+    @pytest.mark.parametrize('startup', [True, False])
+    def test_mirror_mode_only_warns_in_one_line_on_stdout(capsys, startup):
+        report_bootstrap_failure(_config(False), 'vi', RuntimeError('fast-import failed'), startup=startup)
+        out, err = capsys.readouterr()
+>       assert out == 'WARNING: LiveHTML environment Git unavailable for vi: fast-import failed\n'
+E       AssertionError: assert 'ERROR: LiveH...port failed\n' == 'WARNING: Liv...port failed\n'
+E         
+E         - WARNING: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ^^ ^^^^
+E         + ERROR: LiveHTML environment Git unavailable for vi: fast-import failed
+E         ? ^ ^^^
+
+tests/translations/test_environment_git_startup.py:46: AssertionError
+_______ test_only_authoritative_mode_repairs_an_unreadable_store[False] ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3874/test_only_authoritative_mode_r1')
+capsys = <_pytest.capture.CaptureFixture object at 0x108684170>
+authoritative = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative', [True, False])
+    def test_only_authoritative_mode_repairs_an_unreadable_store(tmp_path, capsys, authoritative):
+        config, store, _ = _upkeep_config(tmp_path, authoritative=authoritative)
+        authority.bootstrap(config, 'vi', None, startup=False)
+        (store.repo / store.head_ref).write_text('corrupt\n')
+        capsys.readouterr()
+        authority.bootstrap(config, 'vi', None, startup=False)
+        out, err = capsys.readouterr()
+        if authoritative:
+            assert 'LiveHTML environment Git prepared vi' in out and not err
+        else:
+>           assert out.startswith('WARNING: LiveHTML environment Git unavailable for vi') and not err
+E           assert (False)
+E            +  where False = <built-in method startswith of str object at 0x10839fdf0>('WARNING: LiveHTML environment Git unavailable for vi')
+E            +    where <built-in method startswith of str object at 0x10839fdf0> = "ERROR: LiveHTML environment Git unavailable for vi: Cannot read the private environment ref: fatal: 'refs/environment/6881872d75c68139/vi' - not a valid ref\n".startswith
+
+tests/translations/test_environment_git_startup.py:96: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3874/test_a_failed_bootstrap_stops_1')
+capsys = <_pytest.capture.CaptureFixture object at 0x108719bf0>
+authoritative = True, startup = False
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (False)
+E        +  where False = <built-in method startswith of str object at 0x1086b4160>('ERROR: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x1086b4160> = "WARNING: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/w..._km0000gn/T/pytest-of-hdt/pytest-3874/test_a_failed_bootstrap_stops_1/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+___ test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True] ____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3874/test_a_failed_bootstrap_stops_2')
+capsys = <_pytest.capture.CaptureFixture object at 0x108648f50>
+authoritative = False, startup = True
+
+    @_git_required
+    @pytest.mark.parametrize('authoritative, startup', [(True, True), (True, False), (False, True)])
+    def test_a_failed_bootstrap_stops_only_an_authoritative_startup(tmp_path, capsys, authoritative, startup):
+        config, _, native = _upkeep_config(tmp_path, authoritative=authoritative)
+        native.unlink()  # neither a baseline nor a repair can be made
+        if authoritative and startup:
+            with pytest.raises(EnvironmentGitStartupError, match='vi'):
+                authority.bootstrap(config, 'vi', None, startup=startup)
+            return
+        authority.bootstrap(config, 'vi', None, startup=startup)
+        level = 'ERROR' if authoritative else 'WARNING'
+        out, err = capsys.readouterr()
+>       assert out.startswith(f'{level}: LiveHTML environment Git unavailable for vi') and not err
+E       assert (False)
+E        +  where False = <built-in method startswith of str object at 0x1086b49b0>('WARNING: LiveHTML environment Git unavailable for vi')
+E        +    where <built-in method startswith of str object at 0x1086b49b0> = "ERROR: LiveHTML environment Git unavailable for vi: [Errno 2] No such file or directory: '/private/var/folders/yz/wm3..._km0000gn/T/pytest-of-hdt/pytest-3874/test_a_failed_bootstrap_stops_2/checkout/build/doctrees/vi/environment.pickle'\n".startswith
+
+tests/translations/test_environment_git_startup.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_environment_git_startup.py::test_authoritative_failure_after_startup_is_one_error_line_on_stdout
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[True]
+FAILED tests/translations/test_environment_git_startup.py::test_mirror_mode_only_warns_in_one_line_on_stdout[False]
+FAILED tests/translations/test_environment_git_startup.py::test_only_authoritative_mode_repairs_an_unreadable_store[False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[True-False]
+FAILED tests/translations/test_environment_git_startup.py::test_a_failed_bootstrap_stops_only_an_authoritative_startup[False-True]
+6 failed, 8 passed in 3.17s
+
+== NC5 the renderer report removed (ruling 2)
+597c597
+<             _logger.warning('LiveHTML environment Git unavailable for %s: %s', code, exc, exc_info=exc)
+---
+>             pass
+run: pytest tests/translations/test_prewarmed_environment_git_report.py
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_an_unusable_store_is_a_warning_record_with_the_exception _________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3875/test_an_unusable_store_is_a_wa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10835c2b0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x108624050>
+
+    def test_an_unusable_store_is_a_warning_record_with_the_exception(tmp_path, monkeypatch, caplog):
+        failure = ValueError('The private Git parent must be separate from the build root')
+        record = SimpleNamespace(doctree_dir=tmp_path / 'doctrees')
+        config = SimpleNamespace(project_root=tmp_path, build_root=tmp_path / 'build', environment_git=True,
+                                 environment_git_authoritative=True, for_language=lambda code: record)
+    
+        def unusable(config, code):
+            raise failure
+    
+        def stop(cfg):
+            raise _StopAfterReport
+    
+        monkeypatch.setenv(ENV_BUILD_CONFIG, '{}')
+        monkeypatch.setattr(prewarmed_sphinx, '_is_qualified_sphinx', lambda version: True)
+        monkeypatch.setattr(prewarmed_sphinx.MultiLanguageBuildConfig, 'from_json', staticmethod(lambda text: config))
+        monkeypatch.setattr(prepared_tree, 'managed_root', lambda project, build: Path(build))
+        monkeypatch.setattr(smart_mo_compile.ShardRunConfig, 'from_build_config',
+                            classmethod(lambda cls, config, code: SimpleNamespace()))
+        monkeypatch.setattr(environment_git, 'for_language', unusable)
+        monkeypatch.setattr(environment_authority, 'read_pin', stop)
+        with caplog.at_level(logging.DEBUG, logger=prewarmed_sphinx._logger.name), pytest.raises(_StopAfterReport):
+            prewarmed_sphinx._work('vi', None)
+        records = [r for r in caplog.records if r.name == prewarmed_sphinx._logger.name]
+>       assert [(r.levelno, r.getMessage()) for r in records] == [
+            (logging.WARNING, f'LiveHTML environment Git unavailable for vi: {failure}')]
+E       AssertionError: assert [] == [(30, 'LiveHT... build root')]
+E         
+E         Right contains one more item: (30, 'LiveHTML environment Git unavailable for vi: The private Git parent must be separate from the build root')
+E         Use -v to get more diff
+
+tests/translations/test_prewarmed_environment_git_report.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_prewarmed_environment_git_report.py::test_an_unusable_store_is_a_warning_record_with_the_exception
+1 failed, 1 passed in 0.26s
+
+== NC6 the renderer report without its exception
+597c597
+<             _logger.warning('LiveHTML environment Git unavailable for %s: %s', code, exc, exc_info=exc)
+---
+>             _logger.warning('LiveHTML environment Git unavailable for %s: %s', code, exc)
+run: pytest tests/translations/test_prewarmed_environment_git_report.py
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_an_unusable_store_is_a_warning_record_with_the_exception _________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3876/test_an_unusable_store_is_a_wa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1077742b0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x107a38050>
+
+    def test_an_unusable_store_is_a_warning_record_with_the_exception(tmp_path, monkeypatch, caplog):
+        failure = ValueError('The private Git parent must be separate from the build root')
+        record = SimpleNamespace(doctree_dir=tmp_path / 'doctrees')
+        config = SimpleNamespace(project_root=tmp_path, build_root=tmp_path / 'build', environment_git=True,
+                                 environment_git_authoritative=True, for_language=lambda code: record)
+    
+        def unusable(config, code):
+            raise failure
+    
+        def stop(cfg):
+            raise _StopAfterReport
+    
+        monkeypatch.setenv(ENV_BUILD_CONFIG, '{}')
+        monkeypatch.setattr(prewarmed_sphinx, '_is_qualified_sphinx', lambda version: True)
+        monkeypatch.setattr(prewarmed_sphinx.MultiLanguageBuildConfig, 'from_json', staticmethod(lambda text: config))
+        monkeypatch.setattr(prepared_tree, 'managed_root', lambda project, build: Path(build))
+        monkeypatch.setattr(smart_mo_compile.ShardRunConfig, 'from_build_config',
+                            classmethod(lambda cls, config, code: SimpleNamespace()))
+        monkeypatch.setattr(environment_git, 'for_language', unusable)
+        monkeypatch.setattr(environment_authority, 'read_pin', stop)
+        with caplog.at_level(logging.DEBUG, logger=prewarmed_sphinx._logger.name), pytest.raises(_StopAfterReport):
+            prewarmed_sphinx._work('vi', None)
+        records = [r for r in caplog.records if r.name == prewarmed_sphinx._logger.name]
+        assert [(r.levelno, r.getMessage()) for r in records] == [
+            (logging.WARNING, f'LiveHTML environment Git unavailable for vi: {failure}')]
+>       assert records[0].exc_info[1] is failure
+               ^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/translations/test_prewarmed_environment_git_report.py:56: TypeError
+------------------------------ Captured log call -------------------------------
+WARNING  translations.prewarmed_sphinx:prewarmed_sphinx.py:597 LiveHTML environment Git unavailable for vi: The private Git parent must be separate from the build root
+=========================== short test summary info ============================
+FAILED tests/translations/test_prewarmed_environment_git_report.py::test_an_unusable_store_is_a_warning_record_with_the_exception
+1 failed, 1 passed in 0.25s
+
+== NC7 the renderer report back to print
+597c597
+<             _logger.warning('LiveHTML environment Git unavailable for %s: %s', code, exc, exc_info=exc)
+---
+>             print(f'LiveHTML environment Git unavailable for {code}: {exc}', flush=True)
+run: pytest tests/translations/test_prewarmed_environment_git_report.py
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_an_unusable_store_is_a_warning_record_with_the_exception _________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3877/test_an_unusable_store_is_a_wa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10c0f42b0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10c3b8050>
+
+    def test_an_unusable_store_is_a_warning_record_with_the_exception(tmp_path, monkeypatch, caplog):
+        failure = ValueError('The private Git parent must be separate from the build root')
+        record = SimpleNamespace(doctree_dir=tmp_path / 'doctrees')
+        config = SimpleNamespace(project_root=tmp_path, build_root=tmp_path / 'build', environment_git=True,
+                                 environment_git_authoritative=True, for_language=lambda code: record)
+    
+        def unusable(config, code):
+            raise failure
+    
+        def stop(cfg):
+            raise _StopAfterReport
+    
+        monkeypatch.setenv(ENV_BUILD_CONFIG, '{}')
+        monkeypatch.setattr(prewarmed_sphinx, '_is_qualified_sphinx', lambda version: True)
+        monkeypatch.setattr(prewarmed_sphinx.MultiLanguageBuildConfig, 'from_json', staticmethod(lambda text: config))
+        monkeypatch.setattr(prepared_tree, 'managed_root', lambda project, build: Path(build))
+        monkeypatch.setattr(smart_mo_compile.ShardRunConfig, 'from_build_config',
+                            classmethod(lambda cls, config, code: SimpleNamespace()))
+        monkeypatch.setattr(environment_git, 'for_language', unusable)
+        monkeypatch.setattr(environment_authority, 'read_pin', stop)
+        with caplog.at_level(logging.DEBUG, logger=prewarmed_sphinx._logger.name), pytest.raises(_StopAfterReport):
+            prewarmed_sphinx._work('vi', None)
+        records = [r for r in caplog.records if r.name == prewarmed_sphinx._logger.name]
+>       assert [(r.levelno, r.getMessage()) for r in records] == [
+            (logging.WARNING, f'LiveHTML environment Git unavailable for vi: {failure}')]
+E       AssertionError: assert [] == [(30, 'LiveHT... build root')]
+E         
+E         Right contains one more item: (30, 'LiveHTML environment Git unavailable for vi: The private Git parent must be separate from the build root')
+E         Use -v to get more diff
+
+tests/translations/test_prewarmed_environment_git_report.py:54: AssertionError
+----------------------------- Captured stdout call -----------------------------
+LiveHTML environment Git unavailable for vi: The private Git parent must be separate from the build root
+=========================== short test summary info ============================
+FAILED tests/translations/test_prewarmed_environment_git_report.py::test_an_unusable_store_is_a_warning_record_with_the_exception
+1 failed, 1 passed in 0.26s
+
+== NC8 an index_builder line back to print (N5)
+473c473
+<             _logger.info("SEARCH inputs reused from compiler")
+---
+>             print("SEARCH inputs reused from compiler", flush=True)
+run: pytest tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ NativeSearchTests.test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout _
+
+self = <test_search_invalidation_native.NativeSearchTests testMethod=test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout>
+
+    def test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout(self):
+        """C5 logging L3f (L3c review N5): the four SEARCH lines are diagnostics, read by no tool, so they are
+        INFO records of the module's logger, not prints."""
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        name = index_builder._logger.logger.name
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertLogs(name, "DEBUG") as logs:
+            index_builder.build_compiled_index(self.config, "vi", output)
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        # stdout keeps only its contract lines (STAGE7 search_sections, which the CLI tests above read).
+>       self.assertNotIn("SEARCH ", out.getvalue())
+E       AssertionError: 'SEARCH ' unexpectedly found in 'STAGE7 search_sections {"scanned": 3, "reused": 0, "files": 3, "full_metadata_scan": true}\nSEARCH inputs reused from compiler\n'
+
+tests/translations/test_search_invalidation_native.py:260: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0098s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "1b353adef06685d70832af3b05efcdf1493360141130ffd090cf0973bce81a64", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-4nt3sr7a/owned-output/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+=========================== short test summary info ============================
+FAILED tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout
+1 failed in 0.25s
+
+== NC9 the unchanged-index line at DEBUG (N5)
+435c435
+<             _logger.info(UNCHANGED_INDEX_MESSAGE)
+---
+>             _logger.debug(UNCHANGED_INDEX_MESSAGE)
+454c454
+<             _logger.info(UNCHANGED_INDEX_MESSAGE)
+---
+>             _logger.debug(UNCHANGED_INDEX_MESSAGE)
+run: pytest tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ NativeSearchTests.test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout _
+
+self = <test_search_invalidation_native.NativeSearchTests testMethod=test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout>
+
+    def test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout(self):
+        """C5 logging L3f (L3c review N5): the four SEARCH lines are diagnostics, read by no tool, so they are
+        INFO records of the module's logger, not prints."""
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        name = index_builder._logger.logger.name
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertLogs(name, "DEBUG") as logs:
+            index_builder.build_compiled_index(self.config, "vi", output)
+            index_builder.build_compiled_index(self.config, "vi", output, source_events=[])
+        # stdout keeps only its contract lines (STAGE7 search_sections, which the CLI tests above read).
+        self.assertNotIn("SEARCH ", out.getvalue())
+        # The raw message: a finished Sphinx application in this worker may translate getMessage() (L3a).
+>       self.assertEqual([(record.levelno, record.msg) for record in logs.records if record.levelno >= logging.INFO],
+                         [(logging.INFO, "SEARCH inputs reused from compiler"),
+                          (logging.INFO, index_builder.UNCHANGED_INDEX_MESSAGE)])
+E       AssertionError: Lists differ: [(20,[21 chars]d from compiler')] != [(20,[21 chars]d from compiler'), (20, 'SEARCH unchanged; index not written')]
+E       
+E       Second list contains 1 additional elements.
+E       First extra element 1:
+E       (20, 'SEARCH unchanged; index not written')
+E       
+E       - [(20, 'SEARCH inputs reused from compiler')]
+E       ?                                            ^
+E       
+E       + [(20, 'SEARCH inputs reused from compiler'),
+E       ?                                            ^
+E       
+E       +  (20, 'SEARCH unchanged; index not written')]
+
+tests/translations/test_search_invalidation_native.py:262: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0079s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "1b353adef06685d70832af3b05efcdf1493360141130ffd090cf0973bce81a64", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-taw5kq38/owned-output/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+=========================== short test summary info ============================
+FAILED tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_reports_its_inputs_and_an_unchanged_index_as_info_records_not_stdout
+1 failed in 0.23s
+
+== NC10 review M7 / S1: the STAGE7 prefix renamed
+173c173
+<         print('STAGE7 search_sections '+json.dumps(metrics),flush=True)
+---
+>         print('STAGE7 sections '+json.dumps(metrics),flush=True)
+run: pytest tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ NativeSearchTests.test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po _
+
+self = <test_search_invalidation_native.NativeSearchTests testMethod=test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po>
+
+    def test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po(self):
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["en", "vi"], build_root=self.root / "owned-output", no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        (self.root / "tools").symlink_to(base.REPO / "tools", target_is_directory=True)
+        self.config.write_snapshots()
+        compiler = build_commands.smart_mo_argv(self.config, "vi")
+        index = [*build_commands.index_builder_argv(self.config, "vi"), "--compiled"]
+        source = self.src / "x.rst"
+        original = source.read_bytes()
+    
+        def run(argv, sources=()):
+            env = build_commands.child_environment(self.config, "vi", source_events=sources)
+            result = subprocess.run(argv, cwd=self.root, env=env, capture_output=True,
+                                    text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout
+    
+        run(compiler)
+        run([*index, "--reconcile-headings"])
+        baseline = self.state()
+        before = self.mo_state()
+        for (contents, restored) in (
+            (b"Updated heading\n===============\n\nPlain text.\n", False),
+            (original, True),
+        ):
+            source.write_bytes(contents)
+            self.assertIn("tier 1", run(compiler, [source.name]))
+            log = run(index, [source.name])
+            # The stdout contract read by manual_acceptance_metrics (C5 logging L3f review S1).
+>           self.assertIn('STAGE7 search_sections ', log)
+E           AssertionError: 'STAGE7 search_sections ' not found in 'STAGE7 sections {"scanned": 1, "reused": 2, "files": 3, "full_metadata_scan": false}\n'
+
+tests/translations/test_search_invalidation_native.py:65: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_watcher_children_publish_an_rst_edit_and_restore_with_unchanged_po
+1 failed in 0.85s
+
+== NC11 review M3 / N1: the renderer through the Sphinx adapter
+55c55
+< _logger = logging.getLogger(__name__)
+---
+> from sphinx.util.logging import getLogger as _sphinx_logger; _logger = _sphinx_logger(__name__)
+run: pytest tests/translations/test_prewarmed_environment_git_report.py
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_the_renderer_logs_through_the_standard_library_not_sphinx ________
+
+    def test_the_renderer_logs_through_the_standard_library_not_sphinx():
+        """Review N1: the renderer is outside conf's import closure (LR-1); a ``sphinx.*`` logger would put its records
+        on Sphinx's ``-W`` stream once an application is live in the process."""
+>       assert prewarmed_sphinx._logger.name == 'translations.prewarmed_sphinx'
+E       AssertionError: assert 'sphinx.trans...warmed_sphinx' == 'translations...warmed_sphinx'
+E         
+E         - translations.prewarmed_sphinx
+E         + sphinx.translations.prewarmed_sphinx
+E         ? +++++++
+
+tests/translations/test_prewarmed_environment_git_report.py:27: AssertionError
+=========================== short test summary info ============================
+FAILED tests/translations/test_prewarmed_environment_git_report.py::test_the_renderer_logs_through_the_standard_library_not_sphinx
+1 failed, 1 passed in 0.22s
+
+== NC12 review M8 / N2: parsed from PO at DEBUG
+471c471
+<             _logger.info("SEARCH inputs parsed from PO (compiler projection unavailable)")
+---
+>             _logger.debug("SEARCH inputs parsed from PO (compiler projection unavailable)")
+run: pytest tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_inputs_parsed_from_po_are_an_info_record
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ NativeSearchTests.test_search_inputs_parsed_from_po_are_an_info_record ____
+
+self = <test_search_invalidation_native.NativeSearchTests testMethod=test_search_inputs_parsed_from_po_are_an_info_record>
+
+    def test_search_inputs_parsed_from_po_are_an_info_record(self):
+        """C5 logging L3f review N2: the branch without a usable compiler projection reports at INFO too."""
+        self.config = base.MultiLanguageBuildConfig.from_inputs(
+            self.root, languages=["vi"], build_root=str(self.root / "owned-output"), no_intersphinx=True,
+        )
+        self.cfg = smart_mo_compile.ShardRunConfig.from_build_config(self.config, "vi")
+        self.config.build_root.mkdir()
+        (self.config.build_root / MARKER).touch()
+        output = self.config.for_language("vi").output_dir / "searchindex.pkl.gz"
+        self.compile()
+        self.cfg.cache_path.unlink()   # no compiler projection: the PO itself is parsed
+        name = index_builder._logger.logger.name
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertLogs(name, "DEBUG") as logs:
+            index_builder.build_compiled_index(self.config, "vi", output)
+        self.assertNotIn("SEARCH ", out.getvalue())
+>       self.assertIn((logging.INFO, "SEARCH inputs parsed from PO (compiler projection unavailable)"),
+                      [(record.levelno, record.msg) for record in logs.records])
+E       AssertionError: (20, 'SEARCH inputs parsed from PO (compiler projection unavailable)') not found in [(10, 'SEARCH inputs parsed from PO (compiler projection unavailable)'), (10, '  %d PO entries read'), (10, 'Scanning RST headings: %s'), (10, '  %d RST files mapped'), (10, 'Building records …'), (10, '  %d unique msgids'), (10, 'Writing index: %s'), (10, 'Done.')]
+
+tests/translations/test_search_invalidation_native.py:281: AssertionError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0079s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "1b353adef06685d70832af3b05efcdf1493360141130ffd090cf0973bce81a64", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-agmxk07l/owned-output/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+=========================== short test summary info ============================
+FAILED tests/translations/test_search_invalidation_native.py::NativeSearchTests::test_search_inputs_parsed_from_po_are_an_info_record
+1 failed in 0.23s
+
+All mutations reverted (l3f4nc equals l3f4 on every changed file).

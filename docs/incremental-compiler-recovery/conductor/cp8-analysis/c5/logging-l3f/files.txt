@@ -1,0 +1,6 @@
+M	tests/translations/test_environment_git_startup.py
+A	tests/translations/test_prewarmed_environment_git_report.py
+M	tests/translations/test_search_invalidation_native.py
+M	tools/search/index_builder.py
+M	tools/translations/environment_authority.py
+M	tools/translations/prewarmed_sphinx.py

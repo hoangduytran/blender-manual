@@ -1,0 +1,2 @@
+A	tests/livehtml/test_maintenance_logging.py
+M	tools/livehtml/maintenance.py

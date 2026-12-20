@@ -1,0 +1,4 @@
+M	tests/architecture/test_architecture.py
+D	tests/search/test_serve_docs_bind_failure.py
+A	tests/search/test_serve_docs_logging.py
+M	tools/serve_docs.py

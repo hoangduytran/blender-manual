@@ -1,0 +1,49 @@
+mode=build limit=10
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3_probe.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run
+10:46  up 8 days, 14 mins, 7 users, load averages: 5.18 5.94 13.77
+== Part A: production derivation through links
+project root linked, relative build root: build_root /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3c3/wt/build canonical=True; output_dir canonical=True; doctree_dir canonical=True; environment target canonical (parent)=True
+absolute build root linked: build_root /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/b canonical=True; output_dir canonical=True; doctree_dir canonical=True; environment target canonical (parent)=True
+both linked: build_root /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/b canonical=True; output_dir canonical=True; doctree_dir canonical=True; environment target canonical (parent)=True
+== Part B: live English publish on a root reached through a link
+[signature (today) | environment production (resolved record.doctree_dir)] root=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-n6rredus (linked; real /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus)
+   app.outdir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/html app.doctreedir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/doctrees
+   doctree: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/doctrees/page.doctree exists=True canonical=True
+   page: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/html/page.html exists=True canonical=True
+   searchindex: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/html/searchindex.js exists=True canonical=True
+   find: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/html/searchindex.pkl.gz exists=False canonical=True
+   environment: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-n6rredus/doctrees/environment.pickle exists=True canonical=True
+   -> published (Published); edited text in page: True
+[signature (today) | environment through the link] root=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-oer52i4r (linked; real /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r)
+   app.outdir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/html app.doctreedir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/doctrees
+   doctree: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/doctrees/page.doctree exists=True canonical=True
+   page: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/html/page.html exists=True canonical=True
+   searchindex: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/html/searchindex.js exists=True canonical=True
+   find: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-oer52i4r/html/searchindex.pkl.gz exists=False canonical=True
+   environment: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-oer52i4r/doctrees/environment.pickle exists=True canonical=False
+   -> published (Published); edited text in page: True
+[file_version (C5h) | environment production (resolved record.doctree_dir)] root=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-yv7adq9s (linked; real /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s)
+   app.outdir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/html app.doctreedir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/doctrees
+   doctree: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/doctrees/page.doctree exists=True canonical=True
+   page: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/html/page.html exists=True canonical=True
+   searchindex: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/html/searchindex.js exists=True canonical=True
+   find: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/html/searchindex.pkl.gz exists=False canonical=True
+   environment: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-yv7adq9s/doctrees/environment.pickle exists=True canonical=True
+   -> published (Published); edited text in page: True
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3_probe.py", line 78, in <module>
+    result = mihr_english.publish_edit(warm, 'page', old, new, stage, environment, old_published=False)
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/L3c3/wt/tools/translations/mihr_english.py", line 462, in publish_edit
+    before = {name: _stat(path) for name, path in targets.items()}
+                    ~~~~~^^^^^^
+RuntimeError: Linked render artifact: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-59bl39h0/doctrees/environment.pickle
+[file_version (C5h) | environment through the link] root=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-59bl39h0 (linked; real /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0)
+   app.outdir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/html app.doctreedir=/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/doctrees
+   doctree: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/doctrees/page.doctree exists=True canonical=True
+   page: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/html/page.html exists=True canonical=True
+   searchindex: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/html/searchindex.js exists=True canonical=True
+   find: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/real/case-59bl39h0/html/searchindex.pkl.gz exists=False canonical=True
+   environment: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-59bl39h0/doctrees/environment.pickle exists=True canonical=False
+   -> raised RuntimeError: Linked render artifact: /private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/d3-run/link/case-59bl39h0/doctrees/environment.pickle
+exit 0
+10:46  up 8 days, 14 mins, 7 users, load averages: 5.18 5.94 13.77

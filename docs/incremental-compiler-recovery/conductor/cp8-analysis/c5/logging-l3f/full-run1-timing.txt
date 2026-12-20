@@ -1,0 +1,81 @@
+## C5 logging L3f on d8c2bdacb + L3c (bc72eb2d) + L3e (45e01a3c), worktree $S/cp8/logimpl/l3f, 2026-12-20 09:29:50
+uptime before:  9:29  up 7 days, 22:57, 7 users, load averages: 2.97 9.82 16.58
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -n 4 -p no:cacheprovider -rf -rs
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  4%]
+........................................................................ [  8%]
+...........................F................s........................... [ 13%]
+.uuuuu.................................................................. [ 17%]
+..u..u.................................................................. [ 21%]
+........................................................................ [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 34%]
+...........................................................uuuu..uuuuuuu [ 38%]
+.....uuuuu.............................................................. [ 42%]
+........................................................................ [ 47%]
+........................................................................ [ 51%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+.uuu.uu..................uuu...uuu..u.u..u.u.uuu.u...................... [ 68%]
+...uuuu.......................................uu........................ [ 72%]
+...................................................s.................... [ 76%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 94%]
+........................................................................ [ 98%]
+..................                                                       [100%]
+=================================== FAILURES ===================================
+_____________________ ArchitectureTests.test_runs_quickly ______________________
+[gw0] darwin -- Python 3.14.10 /Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3
+
+self = <test_architecture.ArchitectureTests testMethod=test_runs_quickly>
+
+    def test_runs_quickly(self):
+>       self.assertLess(self.elapsed, TIME_LIMIT_SECONDS)
+E       AssertionError: 5.626675500068814 not less than 5.0
+
+tests/architecture/test_architecture.py:1643: AssertionError
+=============================== warnings summary ===============================
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[find]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3f/tests/translations/test_mihr_english.py:376: DeprecationWarning: This process (pid=2823) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[that runs over\ntwo lines-that runs\nover two lines-environment]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-tree]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-page]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-index]
+tests/translations/test_mihr_english_translated.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_translation[Last paragraph.-Last paragraph, edited before a kill.-environment]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3f/tests/translations/test_mihr_english_translated.py:244: DeprecationWarning: This process (pid=2823) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_markers.py: 10 warnings
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3f/tests/conductor/marker_probe.py:162: RemovedInSphinx11Warning: 'tags' will become a required keyword argument for global_toctree_for_doc() in Sphinx 11.0.
+    tree = app.env.get_and_resolve_doctree(doc, app.builder)
+
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+tests/translations/test_mihr_english.py::test_a_warm_process_publishing_through_forks_keeps_each_page_published
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3f/tests/translations/test_mihr_english.py:323: DeprecationWarning: This process (pid=2821) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[tree]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[page]
+tests/translations/test_mihr_english.py::test_a_kill_after_each_replaced_file_leaves_native_sphinx_a_correct_result[index]
+  /private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/l3f/tests/translations/test_mihr_english.py:376: DeprecationWarning: This process (pid=2821) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    pid = os.fork()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/build_config/test_incremental_matrix.py:118: integration matrix runs real Sphinx builds (~5 min); set BLENDER_MANUAL_BUILD_TESTS=1 to enable
+SKIPPED [1] tests/translations/test_mihr_english_translated.py:235: A re-wrap keeps the words: the index is not replaced
+1 failed, 1623 passed, 2 skipped, 24 warnings, 48 subtests passed in 421.54s (0:07:01)
+exit 1
+uptime after:  9:36  up 7 days, 23:04, 7 users, load averages: 41.52 39.11 28.95
+$ pytest --collect-only -q | tail -1
+1626 tests collected in 1.74s

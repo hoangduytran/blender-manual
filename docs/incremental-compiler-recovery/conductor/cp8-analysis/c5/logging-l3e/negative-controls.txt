@@ -1,0 +1,1230 @@
+Negative controls of C5 logging L3e, run in the disposable worktree $S/cp8/logimpl/e6nc (e980f5a5c (L3c-3 pushed) + L3/L3e/patch.patch). Each mutation is reverted from e6. Full pytest output kept per control.
+
+== NC1 the banner at DEBUG
+1795c1795
+<     _logger.info("Serving Blender manual at %s", base_url)
+---
+>     _logger.debug("Serving Blender manual at %s", base_url)
+run: pytest tests/search/test_serve_docs_logging.py
+F.........                                                               [100%]
+=================================== FAILURES ===================================
+____ test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout _____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3971/test_a_started_server_prints_i0')
+
+    @pytest.mark.skipif(not hasattr(signal, 'SIGTERM'), reason='requires Unix server signals')
+    def test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout(tmp_path):
+        port = _free_port()
+        with subprocess.Popen(_command(tmp_path, port), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=_env()) as child:
+            try:
+                lines = _Lines(child.stderr)
+                lines.until(BANNER_END)   # the banner's last line means the server is listening
+                child.send_signal(signal.SIGTERM)
+                stderr = lines.until(None)
+                out = child.stdout.read()
+                child.wait(timeout=TIMEOUT_SECONDS)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        assert child.returncode == 0, stderr
+        assert out == ''
+        base_url = f'http://{HOST}:{port}'
+        workers = max(serve_docs.MIN_WORKERS, (os.cpu_count() or serve_docs.FALLBACK_CPU_COUNT) - serve_docs.RESERVED_CPUS)
+>       assert _records(stderr) == [
+            ('WARNING', "Missing build output for: en — run 'make build' first."),
+            ('INFO', f'Thread pool: {workers} workers (cpu_count - 2)'),
+            ('INFO', 'Stage 6: PO watcher disabled; live coordinator owns events'),
+            ('INFO', f'Serving Blender manual at {base_url}'),
+            ('INFO', f'  English  →  {base_url}/en/'),
+            ('INFO', f'  Search: {base_url}/api/search?q=…&lang=vi&mode=regex'),
+            ('INFO', 'Live-reload on: edited pages refresh automatically after rebuild.'),
+            ('INFO', BANNER_END),
+            ('INFO', 'Shutting down.'),
+        ], stderr
+E       AssertionError: 2026-12-20 11:30:26,961 WARNING MainProcess[49198] __main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__: Thread pool: 8 workers (cpu_count - 2)
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] sphinx.search.index_loader: Search index not found for lang=en (run make search-index)
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__: Stage 6: PO watcher disabled; live coordinator owns events
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__:   English  →  http://127.0.0.1:56285/en/
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__:   Search: http://127.0.0.1:56285/api/search?q=…&lang=vi&mode=regex
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__: Live-reload on: edited pages refresh automatically after rebuild.
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__: Press Ctrl-C to stop.
+E         2026-12-20 11:30:26,964 INFO MainProcess[49198] __main__: Shutting down.
+E         
+E       assert [('WARNING', ...build.'), ...] == [('WARNING', ...=regex'), ...]
+E         
+E         At index 3 diff: ('INFO', '  English  →  http://127.0.0.1:56285/en/') != ('INFO', 'Serving Blender manual at http://127.0.0.1:56285')
+E         Right contains one more item: ('INFO', 'Shutting down.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:116: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout
+1 failed, 9 passed in 0.78s
+
+== NC2 the port-in-use failure at DEBUG
+1684c1684
+<             _logger.error(
+---
+>             _logger.debug(
+run: pytest tests/search/test_serve_docs_logging.py
+.F........                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_a_port_in_use_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3972/test_a_port_in_use_is_an_error0')
+
+    def test_a_port_in_use_is_an_error_and_a_failed_exit(tmp_path):
+        # serve_docs finds the holder with lsof (_find_pids), as on the macOS target; without lsof it would reach the
+        # bind failure instead (review S-4).
+        with socket.socket() as holder:
+            holder.bind((HOST, 0))
+            holder.listen()
+            port = holder.getsockname()[1]
+            result = subprocess.run(_command(tmp_path, port), capture_output=True, text=True, env=_env(),
+                                    timeout=TIMEOUT_SECONDS, check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        assert result.stdout == ''
+>       assert _records(result.stderr) == [
+            ('ERROR', f'Port {port} is already in use. Use --kill or --restart.')], result.stderr
+E       AssertionError: 
+E       assert [] == [('ERROR', 'P... --restart.')]
+E         
+E         Right contains one more item: ('ERROR', 'Port 56310 is already in use. Use --kill or --restart.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_port_in_use_is_an_error_and_a_failed_exit
+1 failed, 9 passed in 2.03s
+
+== NC3 exc_info dropped from the api/search error
+1181c1181
+<             _logger.error("api/search error: %s", exc, exc_info=exc)
+---
+>             _logger.error("api/search error: %s", exc)
+run: pytest tests/search/test_serve_docs_logging.py
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+______ test_a_failed_search_request_is_an_error_record_with_its_traceback ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3973/test_a_failed_search_request_i0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b616950>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b69c7c0>
+
+    def test_a_failed_search_request_is_an_error_record_with_its_traceback(tmp_path, monkeypatch, caplog):
+        failure = RuntimeError('fixture search failure')
+    
+        def failing_batches(index, request):
+            raise failure
+            yield  # a generator, as run_parallel_search is: it fails while the hits are collected
+    
+        monkeypatch.setattr(serve_docs, 'load_index_for', lambda *args: object())
+        monkeypatch.setattr(serve_docs, 'run_parallel_search', failing_batches)
+        with caplog.at_level(logging.DEBUG, logger=serve_docs._logger.name), _search_server(tmp_path) as port:
+            connection = HTTPConnection(HOST, port, timeout=8)
+            try:
+                connection.request('GET', '/api/search?' + urlencode({'lang': 'vi', 'q': 'x'}))
+                body = connection.getresponse().read()
+            finally:
+                connection.close()
+        events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith(b'data: ')]
+        assert events == [{'error': 'fixture search failure', 'done': True, 'total': 0}]
+        own = [r for r in caplog.records if r.name == serve_docs._logger.name]
+        # A request logs nothing at INFO: its query line is DEBUG, so the volume stays per start, not per request.
+        assert [r.getMessage() for r in own if r.levelno == logging.INFO] == []
+        assert [r.levelno for r in own if r.getMessage().startswith('api/search query=')] == [logging.DEBUG]
+        errors = [r for r in own if r.levelno >= logging.WARNING]
+        assert [(r.levelno, r.getMessage()) for r in errors] == [
+            (logging.ERROR, 'api/search error: fixture search failure')]
+>       assert errors[0].exc_info[1] is failure
+               ^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: 'NoneType' object is not subscriptable
+
+tests/search/test_serve_docs_logging.py:301: TypeError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1131 api/search query='x' lang=vi regex=True cs=False ww=False
+ERROR    serve_docs:serve_docs.py:1181 api/search error: fixture search failure
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_search_request_is_an_error_record_with_its_traceback
+1 failed, 9 passed in 0.80s
+
+== NC4 the api/search error at DEBUG
+1181c1181
+<             _logger.error("api/search error: %s", exc, exc_info=exc)
+---
+>             _logger.debug("api/search error: %s", exc, exc_info=exc)
+run: pytest tests/search/test_serve_docs_logging.py
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+______ test_a_failed_search_request_is_an_error_record_with_its_traceback ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3974/test_a_failed_search_request_i0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a51e950>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10a5a87c0>
+
+    def test_a_failed_search_request_is_an_error_record_with_its_traceback(tmp_path, monkeypatch, caplog):
+        failure = RuntimeError('fixture search failure')
+    
+        def failing_batches(index, request):
+            raise failure
+            yield  # a generator, as run_parallel_search is: it fails while the hits are collected
+    
+        monkeypatch.setattr(serve_docs, 'load_index_for', lambda *args: object())
+        monkeypatch.setattr(serve_docs, 'run_parallel_search', failing_batches)
+        with caplog.at_level(logging.DEBUG, logger=serve_docs._logger.name), _search_server(tmp_path) as port:
+            connection = HTTPConnection(HOST, port, timeout=8)
+            try:
+                connection.request('GET', '/api/search?' + urlencode({'lang': 'vi', 'q': 'x'}))
+                body = connection.getresponse().read()
+            finally:
+                connection.close()
+        events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith(b'data: ')]
+        assert events == [{'error': 'fixture search failure', 'done': True, 'total': 0}]
+        own = [r for r in caplog.records if r.name == serve_docs._logger.name]
+        # A request logs nothing at INFO: its query line is DEBUG, so the volume stays per start, not per request.
+        assert [r.getMessage() for r in own if r.levelno == logging.INFO] == []
+        assert [r.levelno for r in own if r.getMessage().startswith('api/search query=')] == [logging.DEBUG]
+        errors = [r for r in own if r.levelno >= logging.WARNING]
+>       assert [(r.levelno, r.getMessage()) for r in errors] == [
+            (logging.ERROR, 'api/search error: fixture search failure')]
+E       AssertionError: assert [] == [(40, 'api/se...rch failure')]
+E         
+E         Right contains one more item: (40, 'api/search error: fixture search failure')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:299: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1131 api/search query='x' lang=vi regex=True cs=False ww=False
+DEBUG    serve_docs:serve_docs.py:1181 api/search error: fixture search failure
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1138, in _handle_api_search
+    for hits in batches:
+                ^^^^^^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tests/search/test_serve_docs_logging.py", line 280, in failing_batches
+    raise failure
+RuntimeError: fixture search failure
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_search_request_is_an_error_record_with_its_traceback
+1 failed, 9 passed in 0.74s
+
+== NC5 the Sphinx adapter back (logger sphinx.__main__)
+82c82,83
+< _logger = logging.getLogger(__name__)
+---
+> from sphinx.util.logging import getLogger as _get_logger  # noqa: E402
+> _logger = _get_logger(__name__)
+run: pytest tests/search/test_serve_docs_logging.py
+FFFEEEEEE.                                                               [100%]
+==================================== ERRORS ====================================
+___________ ERROR at setup of test_main_run_signals_no_real_process ____________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_main_run_signals_no_real_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b9ad810>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b9927b0>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+______ ERROR at setup of test_an_invalid_build_configuration_is_an_error _______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_an_invalid_build_configur0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b9ae190>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b9fdd10>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+_ ERROR at setup of test_an_unavailable_search_engine_is_one_warning_after_the_configuration _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_an_unavailable_search_eng0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b9a30b0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b9fe350>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+_ ERROR at setup of test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--kill] _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_a_port_still_in_use_after0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ba99480>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b9aed70>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+_ ERROR at setup of test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--restart] _
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_a_port_still_in_use_after1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ba99f20>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10b9af100>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+_______ ERROR at setup of test_resume_without_a_state_file_is_a_warning ________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_resume_without_a_state_fi0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10ba3c050>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x10ba64290>
+
+    @pytest.fixture
+    def main_run(tmp_path, monkeypatch, caplog):
+        events = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+        monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+        monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+    
+        class _Events(logging.Handler):
+            def emit(self, record):
+                events.append((record.levelname, record.getMessage()))
+    
+        handler = _Events(logging.DEBUG)
+        monkeypatch.setattr(serve_docs, 'configure_process_logging', lambda: events.append('configured'))
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', None)
+>       serve_docs._logger.addHandler(handler)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'SphinxLoggerAdapter' object has no attribute 'addHandler'. Did you mean: 'hasHandlers'?
+
+tests/search/test_serve_docs_logging.py:199: AttributeError
+=================================== FAILURES ===================================
+____ test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout _____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_a_started_server_prints_i0')
+
+    @pytest.mark.skipif(not hasattr(signal, 'SIGTERM'), reason='requires Unix server signals')
+    def test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout(tmp_path):
+        port = _free_port()
+        with subprocess.Popen(_command(tmp_path, port), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=_env()) as child:
+            try:
+                lines = _Lines(child.stderr)
+                lines.until(BANNER_END)   # the banner's last line means the server is listening
+                child.send_signal(signal.SIGTERM)
+                stderr = lines.until(None)
+                out = child.stdout.read()
+                child.wait(timeout=TIMEOUT_SECONDS)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        assert child.returncode == 0, stderr
+        assert out == ''
+        base_url = f'http://{HOST}:{port}'
+        workers = max(serve_docs.MIN_WORKERS, (os.cpu_count() or serve_docs.FALLBACK_CPU_COUNT) - serve_docs.RESERVED_CPUS)
+>       assert _records(stderr) == [
+            ('WARNING', "Missing build output for: en — run 'make build' first."),
+            ('INFO', f'Thread pool: {workers} workers (cpu_count - 2)'),
+            ('INFO', 'Stage 6: PO watcher disabled; live coordinator owns events'),
+            ('INFO', f'Serving Blender manual at {base_url}'),
+            ('INFO', f'  English  →  {base_url}/en/'),
+            ('INFO', f'  Search: {base_url}/api/search?q=…&lang=vi&mode=regex'),
+            ('INFO', 'Live-reload on: edited pages refresh automatically after rebuild.'),
+            ('INFO', BANNER_END),
+            ('INFO', 'Shutting down.'),
+        ], stderr
+E       AssertionError: 2026-12-20 11:30:32,666 WARNING MainProcess[49335] sphinx.__main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Thread pool: 8 workers (cpu_count - 2)
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Stage 6: PO watcher disabled; live coordinator owns events
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Serving Blender manual at http://127.0.0.1:56386
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__:   English  →  http://127.0.0.1:56386/en/
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__:   Search: http://127.0.0.1:56386/api/search?q=…&lang=vi&mode=regex
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Live-reload on: edited pages refresh automatically after rebuild.
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Press Ctrl-C to stop.
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.search.index_loader: Search index not found for lang=en (run make search-index)
+E         2026-12-20 11:30:32,669 INFO MainProcess[49335] sphinx.__main__: Shutting down.
+E         
+E       assert [] == [('WARNING', ...=regex'), ...]
+E         
+E         Right contains 9 more items, first extra item: ('WARNING', "Missing build output for: en — run 'make build' first.")
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:116: AssertionError
+_______________ test_a_port_in_use_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_a_port_in_use_is_an_error0')
+
+    def test_a_port_in_use_is_an_error_and_a_failed_exit(tmp_path):
+        # serve_docs finds the holder with lsof (_find_pids), as on the macOS target; without lsof it would reach the
+        # bind failure instead (review S-4).
+        with socket.socket() as holder:
+            holder.bind((HOST, 0))
+            holder.listen()
+            port = holder.getsockname()[1]
+            result = subprocess.run(_command(tmp_path, port), capture_output=True, text=True, env=_env(),
+                                    timeout=TIMEOUT_SECONDS, check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        assert result.stdout == ''
+>       assert _records(result.stderr) == [
+            ('ERROR', f'Port {port} is already in use. Use --kill or --restart.')], result.stderr
+E       AssertionError: 2026-12-20 11:30:32,844 ERROR MainProcess[49338] sphinx.__main__: Port 56387 is already in use. Use --kill or --restart.
+E         
+E       assert [] == [('ERROR', 'P... --restart.')]
+E         
+E         Right contains one more item: ('ERROR', 'Port 56387 is already in use. Use --kill or --restart.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:140: AssertionError
+_______________ test_a_failed_bind_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3975/test_a_failed_bind_is_an_error0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_an_error_and_a_failed_exit(tmp_path):
+        """Review S-1. Needs CP8 C5 F2: before it, the failed bind died in server_close before main could report."""
+        port = _free_port()
+        command = [*_command(tmp_path, port)]
+        command[command.index(HOST)] = UNASSIGNABLE_HOST
+        result = subprocess.run(command, capture_output=True, text=True, env=_env(), timeout=TIMEOUT_SECONDS,
+                                check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        # main reports the failure itself, once, without a traceback (review V3-1): neither a re-raise after the record
+        # nor exc_info on it.
+        assert 'Traceback' not in result.stderr, result.stderr
+        records = _records(result.stderr)
+>       assert records[0] == ('WARNING', "Missing build output for: en — run 'make build' first."), result.stderr
+               ^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/search/test_serve_docs_logging.py:169: IndexError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout
+FAILED tests/search/test_serve_docs_logging.py::test_a_port_in_use_is_an_error_and_a_failed_exit
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_bind_is_an_error_and_a_failed_exit
+ERROR tests/search/test_serve_docs_logging.py::test_main_run_signals_no_real_process
+ERROR tests/search/test_serve_docs_logging.py::test_an_invalid_build_configuration_is_an_error
+ERROR tests/search/test_serve_docs_logging.py::test_an_unavailable_search_engine_is_one_warning_after_the_configuration
+ERROR tests/search/test_serve_docs_logging.py::test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--kill]
+ERROR tests/search/test_serve_docs_logging.py::test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--restart]
+ERROR tests/search/test_serve_docs_logging.py::test_resume_without_a_state_file_is_a_warning
+3 failed, 1 passed, 6 errors in 0.74s
+
+== NC6 the leading newline back in the banner
+1795c1795
+<     _logger.info("Serving Blender manual at %s", base_url)
+---
+>     _logger.info("\nServing Blender manual at %s", base_url)
+run: pytest tests/search/test_serve_docs_logging.py
+F.........                                                               [100%]
+=================================== FAILURES ===================================
+____ test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout _____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3976/test_a_started_server_prints_i0')
+
+    @pytest.mark.skipif(not hasattr(signal, 'SIGTERM'), reason='requires Unix server signals')
+    def test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout(tmp_path):
+        port = _free_port()
+        with subprocess.Popen(_command(tmp_path, port), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=_env()) as child:
+            try:
+                lines = _Lines(child.stderr)
+                lines.until(BANNER_END)   # the banner's last line means the server is listening
+                child.send_signal(signal.SIGTERM)
+                stderr = lines.until(None)
+                out = child.stdout.read()
+                child.wait(timeout=TIMEOUT_SECONDS)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        assert child.returncode == 0, stderr
+        assert out == ''
+        base_url = f'http://{HOST}:{port}'
+        workers = max(serve_docs.MIN_WORKERS, (os.cpu_count() or serve_docs.FALLBACK_CPU_COUNT) - serve_docs.RESERVED_CPUS)
+>       assert _records(stderr) == [
+            ('WARNING', "Missing build output for: en — run 'make build' first."),
+            ('INFO', f'Thread pool: {workers} workers (cpu_count - 2)'),
+            ('INFO', 'Stage 6: PO watcher disabled; live coordinator owns events'),
+            ('INFO', f'Serving Blender manual at {base_url}'),
+            ('INFO', f'  English  →  {base_url}/en/'),
+            ('INFO', f'  Search: {base_url}/api/search?q=…&lang=vi&mode=regex'),
+            ('INFO', 'Live-reload on: edited pages refresh automatically after rebuild.'),
+            ('INFO', BANNER_END),
+            ('INFO', 'Shutting down.'),
+        ], stderr
+E       AssertionError: 2026-12-20 11:30:33,689 WARNING MainProcess[49349] __main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: Thread pool: 8 workers (cpu_count - 2)
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: Stage 6: PO watcher disabled; live coordinator owns events
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: 
+E         Serving Blender manual at http://127.0.0.1:56392
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__:   English  →  http://127.0.0.1:56392/en/
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__:   Search: http://127.0.0.1:56392/api/search?q=…&lang=vi&mode=regex
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: Live-reload on: edited pages refresh automatically after rebuild.
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: Press Ctrl-C to stop.
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] sphinx.search.index_loader: Search index not found for lang=en (run make search-index)
+E         2026-12-20 11:30:33,692 INFO MainProcess[49349] __main__: Shutting down.
+E         
+E       assert [('WARNING', ...=regex'), ...] == [('WARNING', ...=regex'), ...]
+E         
+E         At index 3 diff: ('INFO', '') != ('INFO', 'Serving Blender manual at http://127.0.0.1:56392')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:116: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout
+1 failed, 9 passed in 0.72s
+
+== NC7 Shutting down at DEBUG
+1507c1507
+<         _logger.info("Shutting down.")
+---
+>         _logger.debug("Shutting down.")
+run: pytest tests/search/test_serve_docs_logging.py
+F.........                                                               [100%]
+=================================== FAILURES ===================================
+____ test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout _____
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3977/test_a_started_server_prints_i0')
+
+    @pytest.mark.skipif(not hasattr(signal, 'SIGTERM'), reason='requires Unix server signals')
+    def test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout(tmp_path):
+        port = _free_port()
+        with subprocess.Popen(_command(tmp_path, port), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=_env()) as child:
+            try:
+                lines = _Lines(child.stderr)
+                lines.until(BANNER_END)   # the banner's last line means the server is listening
+                child.send_signal(signal.SIGTERM)
+                stderr = lines.until(None)
+                out = child.stdout.read()
+                child.wait(timeout=TIMEOUT_SECONDS)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        assert child.returncode == 0, stderr
+        assert out == ''
+        base_url = f'http://{HOST}:{port}'
+        workers = max(serve_docs.MIN_WORKERS, (os.cpu_count() or serve_docs.FALLBACK_CPU_COUNT) - serve_docs.RESERVED_CPUS)
+>       assert _records(stderr) == [
+            ('WARNING', "Missing build output for: en — run 'make build' first."),
+            ('INFO', f'Thread pool: {workers} workers (cpu_count - 2)'),
+            ('INFO', 'Stage 6: PO watcher disabled; live coordinator owns events'),
+            ('INFO', f'Serving Blender manual at {base_url}'),
+            ('INFO', f'  English  →  {base_url}/en/'),
+            ('INFO', f'  Search: {base_url}/api/search?q=…&lang=vi&mode=regex'),
+            ('INFO', 'Live-reload on: edited pages refresh automatically after rebuild.'),
+            ('INFO', BANNER_END),
+            ('INFO', 'Shutting down.'),
+        ], stderr
+E       AssertionError: 2026-12-20 11:30:34,700 WARNING MainProcess[49366] __main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:34,703 INFO MainProcess[49366] __main__: Thread pool: 8 workers (cpu_count - 2)
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__: Stage 6: PO watcher disabled; live coordinator owns events
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__: Serving Blender manual at http://127.0.0.1:56399
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__:   English  →  http://127.0.0.1:56399/en/
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__:   Search: http://127.0.0.1:56399/api/search?q=…&lang=vi&mode=regex
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__: Live-reload on: edited pages refresh automatically after rebuild.
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] __main__: Press Ctrl-C to stop.
+E         2026-12-20 11:30:34,704 INFO MainProcess[49366] sphinx.search.index_loader: Search index not found for lang=en (run make search-index)
+E         
+E       assert [('WARNING', ...=regex'), ...] == [('WARNING', ...=regex'), ...]
+E         
+E         Right contains one more item: ('INFO', 'Shutting down.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:116: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_started_server_prints_its_banner_at_info_and_nothing_on_stdout
+1 failed, 9 passed in 0.72s
+
+== NC8 the shim restored (globally retired symbol)
+82a83,86
+> 
+> 
+> def debug_log(message, *args):
+>     _logger.debug(message, *args)
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests
+..........F....                                                          [100%]
+=================================== FAILURES ===================================
+___________________ ArchitectureTests.test_h_retired_symbols ___________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>
+
+    def test_h_retired_symbols(self):
+>       self._assert_clean('retired_symbols')
+
+tests/architecture/test_architecture.py:1654: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1621: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ['Retired symbol debug_log (tools/serve_do[53 chars]ain']
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   'Retired symbol debug_log (tools/serve_docs.py:85): it was retired; do not define or use it again'
+E   
+E   - []
+E   + ['Retired symbol debug_log (tools/serve_docs.py:85): it was retired; do not '
+E   +  'define or use it again'] : Retired symbol debug_log (tools/serve_docs.py:85): it was retired; do not define or use it again
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+1 failed, 14 passed in 1.25s
+
+== NC9 the global retirement dropped
+432,433d431
+<     'debug_log': Entry('serve_docs', _RETIRED, 'CP8 C5 logging L3e: the last debug_log shim (serve_docs); every '
+<                        'module logs through its own logger under common.process_logging'),
+run: pytest tests/architecture/test_architecture.py::ArchitectureTests
+..........F....                                                          [100%]
+=================================== FAILURES ===================================
+___________________ ArchitectureTests.test_h_retired_symbols ___________________
+
+self = <test_architecture.ArchitectureTests testMethod=test_h_retired_symbols>
+
+    def test_h_retired_symbols(self):
+>       self._assert_clean('retired_symbols')
+
+tests/architecture/test_architecture.py:1652: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/architecture/test_architecture.py:1619: in _assert_clean
+    self.assertEqual([], self.results[check], '\n\n'.join(self.results[check]))
+E   AssertionError: Lists differ: [] != ["RETIRED_SYMBOLS has 54 entries, fewer th[70 chars]val"]
+E   
+E   Second list contains 1 additional elements.
+E   First extra element 0:
+E   "RETIRED_SYMBOLS has 54 entries, fewer than its floor 55: letting a retired symbol back needs the owner's approval"
+E   
+E   - []
+E   + ['RETIRED_SYMBOLS has 54 entries, fewer than its floor 55: letting a retired '
+E   +  "symbol back needs the owner's approval"] : RETIRED_SYMBOLS has 54 entries, fewer than its floor 55: letting a retired symbol back needs the owner's approval
+=========================== short test summary info ============================
+FAILED tests/architecture/test_architecture.py::ArchitectureTests::test_h_retired_symbols
+1 failed, 14 passed in 1.32s
+
+== NC10 review R1: Cannot bind at DEBUG
+1732c1732
+<         _logger.error("Cannot bind to %s:%s — %s", args.host, args.port, exc)
+---
+>         _logger.debug("Cannot bind to %s:%s — %s", args.host, args.port, exc)
+run: pytest tests/search/test_serve_docs_logging.py
+..F.......                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_a_failed_bind_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3980/test_a_failed_bind_is_an_error0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_an_error_and_a_failed_exit(tmp_path):
+        """Review S-1. Needs CP8 C5 F2: before it, the failed bind died in server_close before main could report."""
+        port = _free_port()
+        command = [*_command(tmp_path, port)]
+        command[command.index(HOST)] = UNASSIGNABLE_HOST
+        result = subprocess.run(command, capture_output=True, text=True, env=_env(), timeout=TIMEOUT_SECONDS,
+                                check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        # main reports the failure itself, once, without a traceback (review V3-1): neither a re-raise after the record
+        # nor exc_info on it.
+        assert 'Traceback' not in result.stderr, result.stderr
+        records = _records(result.stderr)
+        assert records[0] == ('WARNING', "Missing build output for: en — run 'make build' first."), result.stderr
+>       assert [level for level, _ in records[1:]] == ['ERROR'], result.stderr
+E       AssertionError: 2026-12-20 11:30:39,745 WARNING MainProcess[49398] __main__: Missing build output for: en — run 'make build' first.
+E         
+E       assert [] == ['ERROR']
+E         
+E         Right contains one more item: 'ERROR'
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:170: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_bind_is_an_error_and_a_failed_exit
+1 failed, 9 passed in 0.72s
+
+== NC11 review R2: the configuration error at DEBUG
+1651c1651
+<         _logger.error("serve_docs: %s", exc)
+---
+>         _logger.debug("serve_docs: %s", exc)
+run: pytest tests/search/test_serve_docs_logging.py
+....FF..F.                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_an_invalid_build_configuration_is_an_error ________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3981/test_an_invalid_build_configur0')
+main_run = <function main_run.<locals>.run at 0x109a2e980>
+
+    def test_an_invalid_build_configuration_is_an_error(tmp_path, main_run):
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+        assert events[0] == 'configured'
+>       assert [level for level, _ in events[1:]] == ['ERROR'], events
+E       AssertionError: ['configured', ('DEBUG', "serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en")]
+E       assert ['DEBUG'] == ['ERROR']
+E         
+E         At index 0 diff: 'DEBUG' != 'ERROR'
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:227: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+___ test_an_unavailable_search_engine_is_one_warning_after_the_configuration ___
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3981/test_an_unavailable_search_eng0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1099fda30>
+main_run = <function main_run.<locals>.run at 0x109a2d2d0>
+
+    def test_an_unavailable_search_engine_is_one_warning_after_the_configuration(tmp_path, monkeypatch, main_run):
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', ImportError('fixture: no search engine'))
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+        assert events[:2] == ['configured', ('WARNING', 'PO search engine not available: fixture: no search engine')]
+>       assert [event[0] for event in events[2:]] == ['ERROR'], events
+E       AssertionError: ['configured', ('WARNING', 'PO search engine not available: fixture: no search engine'), ('DEBUG', "serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en")]
+E       assert ['DEBUG'] == ['ERROR']
+E         
+E         At index 0 diff: 'DEBUG' != 'ERROR'
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:236: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  serve_docs:serve_docs.py:1550 PO search engine not available: fixture: no search engine
+DEBUG    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+________________ test_resume_without_a_state_file_is_a_warning _________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3981/test_resume_without_a_state_fi0')
+main_run = <function main_run.<locals>.run at 0x109a6dbc0>
+
+    def test_resume_without_a_state_file_is_a_warning(tmp_path, main_run):
+        """Review S-2: the level it had before the debug_log shim (1a0b50593); the operator asked to resume."""
+        code, events = main_run('--resume', '--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+        assert events[:2] == ['configured', ('WARNING', f'No state file found at '
+                                                        f'{tmp_path / serve_docs.STATE_FILENAME}; using current defaults.')]
+>       assert [event[0] for event in events[2:]] == ['ERROR'], events
+E       AssertionError: ['configured', ('WARNING', 'No state file found at /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-...('DEBUG', "serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en")]
+E       assert ['DEBUG'] == ['ERROR']
+E         
+E         At index 0 diff: 'DEBUG' != 'ERROR'
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:257: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  serve_docs:serve_docs.py:1630 No state file found at /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3981/test_resume_without_a_state_fi0/.serve_docs_opts; using current defaults.
+DEBUG    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_an_invalid_build_configuration_is_an_error
+FAILED tests/search/test_serve_docs_logging.py::test_an_unavailable_search_engine_is_one_warning_after_the_configuration
+FAILED tests/search/test_serve_docs_logging.py::test_resume_without_a_state_file_is_a_warning
+3 failed, 7 passed in 0.73s
+
+== NC12 review R4: the search-unavailable warning removed
+1550c1550
+<         _logger.warning("PO search engine not available: %s", _SEARCH_IMPORT_ERROR)
+---
+>         pass
+run: pytest tests/search/test_serve_docs_logging.py
+.....F....                                                               [100%]
+=================================== FAILURES ===================================
+___ test_an_unavailable_search_engine_is_one_warning_after_the_configuration ___
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3982/test_an_unavailable_search_eng0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a4d5490>
+main_run = <function main_run.<locals>.run at 0x10a4ff950>
+
+    def test_an_unavailable_search_engine_is_one_warning_after_the_configuration(tmp_path, monkeypatch, main_run):
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', ImportError('fixture: no search engine'))
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+>       assert events[:2] == ['configured', ('WARNING', 'PO search engine not available: fixture: no search engine')]
+E       assert ['configured'...ailable: en')] == ['configured'...arch engine')]
+E         
+E         At index 1 diff: ('ERROR', "serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en") != ('WARNING', 'PO search engine not available: fixture: no search engine')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:235: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_an_unavailable_search_engine_is_one_warning_after_the_configuration
+1 failed, 9 passed in 0.73s
+
+== NC13 review R5: both port-still-in-use lines at DEBUG
+1673c1673
+<                 _logger.error("Port %s still in use; aborting.", args.port)
+---
+>                 _logger.debug("Port %s still in use; aborting.", args.port)
+1681c1681
+<                 _logger.error("Port %s still in use; aborting.", args.port)
+---
+>                 _logger.debug("Port %s still in use; aborting.", args.port)
+run: pytest tests/search/test_serve_docs_logging.py
+......FF..                                                               [100%]
+=================================== FAILURES ===================================
+___ test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--kill] ___
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3983/test_a_port_still_in_use_after0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x107a78270>
+main_run = <function main_run.<locals>.run at 0x107a88250>, action = '--kill'
+
+    @pytest.mark.parametrize('action', ['--kill', '--restart'])
+    def test_a_port_still_in_use_after_stopping_its_listener_is_an_error(tmp_path, monkeypatch, main_run, action):
+        stopped = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [424242])   # never a real process: nothing is killed
+        monkeypatch.setattr(serve_docs, '_kill_pids', stopped.extend)
+        monkeypatch.setattr(serve_docs, '_wait_for_port_release', lambda port: False)
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'en', '--port', '8999', action)
+        assert code == serve_docs.ExitCode.FAILURE
+        assert stopped == [424242]
+>       assert events == ['configured', ('ERROR', 'Port 8999 still in use; aborting.')]
+E       AssertionError: assert ['configured'...; aborting.')] == ['configured'...; aborting.')]
+E         
+E         At index 1 diff: ('DEBUG', 'Port 8999 still in use; aborting.') != ('ERROR', 'Port 8999 still in use; aborting.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:248: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1673 Port 8999 still in use; aborting.
+_ test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--restart] __
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3983/test_a_port_still_in_use_after1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x107a78380>
+main_run = <function main_run.<locals>.run at 0x107a4b950>, action = '--restart'
+
+    @pytest.mark.parametrize('action', ['--kill', '--restart'])
+    def test_a_port_still_in_use_after_stopping_its_listener_is_an_error(tmp_path, monkeypatch, main_run, action):
+        stopped = []
+        monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [424242])   # never a real process: nothing is killed
+        monkeypatch.setattr(serve_docs, '_kill_pids', stopped.extend)
+        monkeypatch.setattr(serve_docs, '_wait_for_port_release', lambda port: False)
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'en', '--port', '8999', action)
+        assert code == serve_docs.ExitCode.FAILURE
+        assert stopped == [424242]
+>       assert events == ['configured', ('ERROR', 'Port 8999 still in use; aborting.')]
+E       AssertionError: assert ['configured'...; aborting.')] == ['configured'...; aborting.')]
+E         
+E         At index 1 diff: ('DEBUG', 'Port 8999 still in use; aborting.') != ('ERROR', 'Port 8999 still in use; aborting.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:248: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1681 Port 8999 still in use; aborting.
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--kill]
+FAILED tests/search/test_serve_docs_logging.py::test_a_port_still_in_use_after_stopping_its_listener_is_an_error[--restart]
+2 failed, 8 passed in 0.76s
+
+== NC14 review R11: the search warning before the configuration
+1548d1547
+<     configure_process_logging()
+1550a1550
+>     configure_process_logging()
+run: pytest tests/search/test_serve_docs_logging.py
+.....F....                                                               [100%]
+=================================== FAILURES ===================================
+___ test_an_unavailable_search_engine_is_one_warning_after_the_configuration ___
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3984/test_an_unavailable_search_eng0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b8e5490>
+main_run = <function main_run.<locals>.run at 0x10b913950>
+
+    def test_an_unavailable_search_engine_is_one_warning_after_the_configuration(tmp_path, monkeypatch, main_run):
+        monkeypatch.setattr(serve_docs, '_SEARCH_IMPORT_ERROR', ImportError('fixture: no search engine'))
+        code, events = main_run('--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+>       assert events[:2] == ['configured', ('WARNING', 'PO search engine not available: fixture: no search engine')]
+E       AssertionError: assert [('WARNING', ... 'configured'] == ['configured'...arch engine')]
+E         
+E         At index 0 diff: ('WARNING', 'PO search engine not available: fixture: no search engine') != 'configured'
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:235: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  serve_docs:serve_docs.py:1549 PO search engine not available: fixture: no search engine
+ERROR    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_an_unavailable_search_engine_is_one_warning_after_the_configuration
+1 failed, 9 passed in 0.77s
+
+== NC15 review S-2: no state file at DEBUG again
+1630c1630
+<             _logger.warning("No state file found at %s; using current defaults.", _default_state)
+---
+>             _logger.debug("No state file found at %s; using current defaults.", _default_state)
+run: pytest tests/search/test_serve_docs_logging.py
+........F.                                                               [100%]
+=================================== FAILURES ===================================
+________________ test_resume_without_a_state_file_is_a_warning _________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3985/test_resume_without_a_state_fi0')
+main_run = <function main_run.<locals>.run at 0x10a4c7cc0>
+
+    def test_resume_without_a_state_file_is_a_warning(tmp_path, main_run):
+        """Review S-2: the level it had before the debug_log shim (1a0b50593); the operator asked to resume."""
+        code, events = main_run('--resume', '--build-dir', str(tmp_path), '--langs', 'zz')
+        assert code == serve_docs.ExitCode.CONFIGURATION_ERROR
+>       assert events[:2] == ['configured', ('WARNING', f'No state file found at '
+                                                        f'{tmp_path / serve_docs.STATE_FILENAME}; using current defaults.')]
+E       AssertionError: assert ['configured'...t defaults.')] == ['configured'...t defaults.')]
+E         
+E         At index 1 diff: ('DEBUG', 'No state file found at /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3985/test_resume_without_a_state_fi0/.serve_docs_opts; using current defaults.') != ('WARNING', 'No state file found at /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3985/test_resume_without_a_state_fi0/.serve_docs_opts; using current defaults.')
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:255: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    serve_docs:serve_docs.py:1630 No state file found at /private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3985/test_resume_without_a_state_fi0/.serve_docs_opts; using current defaults.
+ERROR    serve_docs:serve_docs.py:1651 serve_docs: language 'zz' was requested but has no locale/zz/LC_MESSAGES/blender_manual.po; available: en
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_resume_without_a_state_file_is_a_warning
+1 failed, 9 passed in 0.75s
+
+== NC16 review R7: the per-request query at INFO
+1131c1131
+<         _logger.debug("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
+---
+>         _logger.info("api/search query=%r lang=%s regex=%s cs=%s ww=%s",
+run: pytest tests/search/test_serve_docs_logging.py
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+______ test_a_failed_search_request_is_an_error_record_with_its_traceback ______
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3986/test_a_failed_search_request_i0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10834a950>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x1083d87c0>
+
+    def test_a_failed_search_request_is_an_error_record_with_its_traceback(tmp_path, monkeypatch, caplog):
+        failure = RuntimeError('fixture search failure')
+    
+        def failing_batches(index, request):
+            raise failure
+            yield  # a generator, as run_parallel_search is: it fails while the hits are collected
+    
+        monkeypatch.setattr(serve_docs, 'load_index_for', lambda *args: object())
+        monkeypatch.setattr(serve_docs, 'run_parallel_search', failing_batches)
+        with caplog.at_level(logging.DEBUG, logger=serve_docs._logger.name), _search_server(tmp_path) as port:
+            connection = HTTPConnection(HOST, port, timeout=8)
+            try:
+                connection.request('GET', '/api/search?' + urlencode({'lang': 'vi', 'q': 'x'}))
+                body = connection.getresponse().read()
+            finally:
+                connection.close()
+        events = [json.loads(line[6:]) for line in body.splitlines() if line.startswith(b'data: ')]
+        assert events == [{'error': 'fixture search failure', 'done': True, 'total': 0}]
+        own = [r for r in caplog.records if r.name == serve_docs._logger.name]
+        # A request logs nothing at INFO: its query line is DEBUG, so the volume stays per start, not per request.
+>       assert [r.getMessage() for r in own if r.levelno == logging.INFO] == []
+E       assert ['api/search ...lse ww=False'] == []
+E         
+E         Left contains one more item: "api/search query='x' lang=vi regex=True cs=False ww=False"
+E         Use -v to get more diff
+
+tests/search/test_serve_docs_logging.py:296: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     serve_docs:serve_docs.py:1131 api/search query='x' lang=vi regex=True cs=False ww=False
+ERROR    serve_docs:serve_docs.py:1181 api/search error: fixture search failure
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1138, in _handle_api_search
+    for hits in batches:
+                ^^^^^^^
+  File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tests/search/test_serve_docs_logging.py", line 280, in failing_batches
+    raise failure
+RuntimeError: fixture search failure
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_search_request_is_an_error_record_with_its_traceback
+1 failed, 9 passed in 0.72s
+
+== NC17 review V-1: the fixture's process replacements removed
+188,190d187
+<     monkeypatch.setattr(serve_docs, '_find_pids', lambda port: [])
+<     monkeypatch.setattr(serve_docs, '_kill_pids', _refuse_signal)
+<     monkeypatch.setattr(serve_docs, '_reload_listener', _refuse_signal)
+run: pytest tests/search/test_serve_docs_logging.py
+...F......                                                               [100%]
+=================================== FAILURES ===================================
+____________________ test_main_run_signals_no_real_process _____________________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3987/test_main_run_signals_no_real_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10c4d0b00>
+main_run = <function main_run.<locals>.run at 0x10c4f6a30>
+
+    def test_main_run_signals_no_real_process(tmp_path, monkeypatch, main_run):
+        """Review V-1. The replacements are checked first, so without them this test fails before main() runs and
+        before anything can be signalled. Then a resumed start that finds a listener is refused at the stop."""
+        assert serve_docs._find_pids(0) == []
+>       assert serve_docs._kill_pids is _refuse_signal and serve_docs._reload_listener is _refuse_signal
+E       assert (<function _kill_pids at 0x10c4f17a0> is _refuse_signal)
+E        +  where <function _kill_pids at 0x10c4f17a0> = serve_docs._kill_pids
+
+tests/search/test_serve_docs_logging.py:214: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_main_run_signals_no_real_process
+1 failed, 9 passed in 0.74s
+
+== NC18 F2-3: the old ThreadedHTTPServer order (F2's bind test retired into L3e's)
+1279c1279
+<         # Own state first: a failed bind makes socketserver call server_close() from super().__init__ (CP8 C5 F2).
+---
+>         super().__init__(server_address, RequestHandlerClass)
+1283d1282
+<         super().__init__(server_address, RequestHandlerClass)
+run: pytest tests/search/test_serve_docs_logging.py
+..F.......                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_a_failed_bind_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3988/test_a_failed_bind_is_an_error0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_an_error_and_a_failed_exit(tmp_path):
+        """Review S-1. Needs CP8 C5 F2: before it, the failed bind died in server_close before main could report."""
+        port = _free_port()
+        command = [*_command(tmp_path, port)]
+        command[command.index(HOST)] = UNASSIGNABLE_HOST
+        result = subprocess.run(command, capture_output=True, text=True, env=_env(), timeout=TIMEOUT_SECONDS,
+                                check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        # main reports the failure itself, once, without a traceback (review V3-1): neither a re-raise after the record
+        # nor exc_info on it.
+>       assert 'Traceback' not in result.stderr, result.stderr
+E       AssertionError: 2026-12-20 11:30:48,075 WARNING MainProcess[49541] __main__: Missing build output for: en — run 'make build' first.
+E         Traceback (most recent call last):
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 457, in __init__
+E             self.server_bind()
+E             ~~~~~~~~~~~~~~~~^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/server.py", line 148, in server_bind
+E             socketserver.TCPServer.server_bind(self)
+E             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 478, in server_bind
+E             self.socket.bind(self.server_address)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+E         OSError: [Errno 49] Can't assign requested address
+E         
+E         During handling of the above exception, another exception occurred:
+E         
+E         Traceback (most recent call last):
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1824, in <module>
+E             main()
+E             ~~~~^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1728, in main
+E             server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
+E                                         max_workers=workers, serving_owner=args.serving_owner)
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1279, in __init__
+E             super().__init__(server_address, RequestHandlerClass)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 460, in __init__
+E             self.server_close()
+E             ~~~~~~~~~~~~~~~~~^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1324, in server_close
+E             self._pool.shutdown(wait=True)
+E             ^^^^^^^^^^
+E         AttributeError: 'ThreadedHTTPServer' object has no attribute '_pool'
+E         
+E       assert 'Traceback' not in "2026-12-20 ...te '_pool'\n"
+E         
+E         'Traceback' is contained here:
+E           d' first.
+E           Traceback (most recent call last):
+E         ? +++++++++
+E             File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 457, in __init__
+E               self.server_bind()...
+E         
+E         ...Full output truncated (28 lines hidden), use '-vv' to show
+
+tests/search/test_serve_docs_logging.py:167: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_bind_is_an_error_and_a_failed_exit
+1 failed, 9 passed in 0.74s
+
+== NC19 review V-TB: the bind failure logged, then raised
+1732a1733
+>         raise
+run: pytest tests/search/test_serve_docs_logging.py
+..F.......                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_a_failed_bind_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3989/test_a_failed_bind_is_an_error0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_an_error_and_a_failed_exit(tmp_path):
+        """Review S-1. Needs CP8 C5 F2: before it, the failed bind died in server_close before main could report."""
+        port = _free_port()
+        command = [*_command(tmp_path, port)]
+        command[command.index(HOST)] = UNASSIGNABLE_HOST
+        result = subprocess.run(command, capture_output=True, text=True, env=_env(), timeout=TIMEOUT_SECONDS,
+                                check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        # main reports the failure itself, once, without a traceback (review V3-1): neither a re-raise after the record
+        # nor exc_info on it.
+>       assert 'Traceback' not in result.stderr, result.stderr
+E       AssertionError: 2026-12-20 11:30:49,109 WARNING MainProcess[49555] __main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:49,109 ERROR MainProcess[49555] __main__: Cannot bind to 192.0.2.1:56465 — [Errno 49] Can't assign requested address
+E         Traceback (most recent call last):
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1826, in <module>
+E             main()
+E             ~~~~^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1729, in main
+E             server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
+E                                         max_workers=workers, serving_owner=args.serving_owner)
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1283, in __init__
+E             super().__init__(server_address, RequestHandlerClass)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 457, in __init__
+E             self.server_bind()
+E             ~~~~~~~~~~~~~~~~^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/server.py", line 148, in server_bind
+E             socketserver.TCPServer.server_bind(self)
+E             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 478, in server_bind
+E             self.socket.bind(self.server_address)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+E         OSError: [Errno 49] Can't assign requested address
+E         
+E       assert 'Traceback' not in '2026-12-20 ...ed address\n'
+E         
+E         'Traceback' is contained here:
+E           d address
+E           Traceback (most recent call last):
+E         ? +++++++++
+E             File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1826, in <module>
+E               main()...
+E         
+E         ...Full output truncated (17 lines hidden), use '-vv' to show
+
+tests/search/test_serve_docs_logging.py:167: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_bind_is_an_error_and_a_failed_exit
+1 failed, 9 passed in 0.72s
+
+== NC20 review V-EXC: the bind report with exc_info
+1732c1732
+<         _logger.error("Cannot bind to %s:%s — %s", args.host, args.port, exc)
+---
+>         _logger.error("Cannot bind to %s:%s — %s", args.host, args.port, exc, exc_info=exc)
+run: pytest tests/search/test_serve_docs_logging.py
+..F.......                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_a_failed_bind_is_an_error_and_a_failed_exit _______________
+
+tmp_path = PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/pytest-of-hdt/pytest-3990/test_a_failed_bind_is_an_error0')
+
+    @pytest.mark.skipif(not _bind_fails(UNASSIGNABLE_HOST), reason=f'{UNASSIGNABLE_HOST} is assignable on this host')
+    def test_a_failed_bind_is_an_error_and_a_failed_exit(tmp_path):
+        """Review S-1. Needs CP8 C5 F2: before it, the failed bind died in server_close before main could report."""
+        port = _free_port()
+        command = [*_command(tmp_path, port)]
+        command[command.index(HOST)] = UNASSIGNABLE_HOST
+        result = subprocess.run(command, capture_output=True, text=True, env=_env(), timeout=TIMEOUT_SECONDS,
+                                check=False)
+        assert result.returncode == serve_docs.ExitCode.FAILURE, result.stderr
+        # main reports the failure itself, once, without a traceback (review V3-1): neither a re-raise after the record
+        # nor exc_info on it.
+>       assert 'Traceback' not in result.stderr, result.stderr
+E       AssertionError: 2026-12-20 11:30:50,115 WARNING MainProcess[49569] __main__: Missing build output for: en — run 'make build' first.
+E         2026-12-20 11:30:50,115 ERROR MainProcess[49569] __main__: Cannot bind to 192.0.2.1:56471 — [Errno 49] Can't assign requested address
+E         Traceback (most recent call last):
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1729, in main
+E             server = ThreadedHTTPServer((args.host, args.port), DocsHandler,
+E                                         max_workers=workers, serving_owner=args.serving_owner)
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1283, in __init__
+E             super().__init__(server_address, RequestHandlerClass)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 457, in __init__
+E             self.server_bind()
+E             ~~~~~~~~~~~~~~~~^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/server.py", line 148, in server_bind
+E             socketserver.TCPServer.server_bind(self)
+E             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socketserver.py", line 478, in server_bind
+E             self.socket.bind(self.server_address)
+E             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+E         OSError: [Errno 49] Can't assign requested address
+E         
+E       assert 'Traceback' not in '2026-12-20 ...ed address\n'
+E         
+E         'Traceback' is contained here:
+E           d address
+E           Traceback (most recent call last):
+E         ? +++++++++
+E             File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/logimpl/e6nc/tools/serve_docs.py", line 1729, in main
+E               server = ThreadedHTTPServer((args.host, args.port), DocsHandler,...
+E         
+E         ...Full output truncated (14 lines hidden), use '-vv' to show
+
+tests/search/test_serve_docs_logging.py:167: AssertionError
+=========================== short test summary info ============================
+FAILED tests/search/test_serve_docs_logging.py::test_a_failed_bind_is_an_error_and_a_failed_exit
+1 failed, 9 passed in 0.72s
+
+All mutations reverted (e6nc equals e6 on every changed file).

@@ -1,0 +1,45 @@
+CP8 C5 logging L3e: serve_docs's startup, port and search failures are visible; the last debug_log shim is retired
+
+serve_docs logged everything through a debug_log shim at DEBUG, so a normal
+run printed neither its banner nor why it failed to start (owner 03:06:
+"Restore the suppressed server startup, port-binding and failure messages").
+It now logs through a stdlib logger (it never runs inside Sphinx; check i,
+LR-1), under the process owner it already configured.
+
+The banner, the thread pool, the PO-watcher stage and the stop, kill and
+shutdown lines are INFO. A missing build output and an unavailable search
+engine are WARNINGs; the latter is reported once logging is configured, not
+at import. A held port, a failed bind and an invalid build configuration are
+ERRORs before their unchanged exit codes. A failed api/search request is an
+ERROR with its traceback; the client gets the same error event. Resuming
+without a state file is a WARNING again, as before the shim. The per-request
+query stays DEBUG. No exit code, no
+--quiet gate and no control flow changes. Three messages lose a leading or
+trailing newline that split their records.
+
+With the last shim gone, debug_log is retired everywhere (RETIRED_SYMBOLS,
+floor 55). A failed bind reaches main's report since CP8 C5 F2; F2's own
+bind test is retired here, since the new one covers it and also asserts the
+ERROR record.
+
+Introduced: serve_docs's stdlib logger and the levels above;
+  _SEARCH_IMPORT_ERROR; the global debug_log retirement;
+  tests/search/test_serve_docs_logging.py (10 tests).
+Superseded: serve_docs's debug_log shim and the Sphinx adapter behind it; the
+  import-time report of a missing search engine; F2's bind test.
+Removed: the shim (23 calls rewritten, none lost); the sphinx.util.logging
+  import; tests/search/test_serve_docs_bind_failure.py.
+Remains, and why: LOG-2 by ruling (b) (logging L3f); index_builder's four
+  print() calls (L3f); the launcher's duplicate "Press Ctrl-C" line (review
+  S-5, cosmetic); the benchmark's WARNING: count (S-6, benchmark owner).
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes. Added: the INFO banner of a
+  real server start; the held-port, failed-bind, configuration and
+  port-still-in-use ERRORs with their exit codes; the search-unavailable
+  WARNING once after configuration; the resume WARNING; the api/search
+  ERROR with its traceback and no INFO record per request; and the global
+  retirement. In-process runs of main() can signal no real process.
+Unnecessary complexity or duplication: reduced; the fifth and last debug_log
+  shim is gone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

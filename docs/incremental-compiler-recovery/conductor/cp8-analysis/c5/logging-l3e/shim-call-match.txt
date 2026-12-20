@@ -1,0 +1,27 @@
+AST match of serve_docs debug_log calls (d8c2bdacb) to _logger calls (L3e); newline escapes ignored
+base debug_log calls: 23
+  base: 1748 -> l3e: 1749 info     Thread pool: %d workers (cpu_count - 2)
+  base: 1809 -> l3e: 1810 info     Serving Blender manual at %s
+  base: 1814 -> l3e: 1815 info     Live-reload on: edited pages refresh automatically after reb
+  base: 1815 -> l3e: 1816 info     Press Ctrl-C to stop.
+  base:   95 -> l3e: 1565 warning  PO search engine not available: %s
+  base: 1132 -> l3e: 1131 debug    api/search query=%r lang=%s regex=%s cs=%s ww=%s
+  base: 1726 -> l3e: 1727 warning  Missing build output for: %s — run 'make build' first.
+  base: 1811 -> l3e: 1812 info     %s  →  %s/%s/
+  base: 1813 -> l3e: 1814 info     Search: %s/api/search?q=…&lang=vi&mode=regex
+  base: 1377 -> l3e: 1376 info     Terminated pid %s
+  base: 1523 -> l3e: 1522 info     Shutting down.
+  base: 1644 -> l3e: 1645 debug    No state file found at %s; using current defaults.
+  base: 1665 -> l3e: 1666 error    serve_docs: %s
+  base: 1698 -> l3e: 1699 error    Port %s is already in use. Use --kill or --restart.
+  base: 1746 -> l3e: 1747 error    Cannot bind to %s:%s — %s
+  base: 1803 -> l3e: 1804 info     MultiPOWatcher started (watching all languages, rebuild_html
+  base: 1806 -> l3e: 1807 info     Stage 6: PO watcher disabled; live coordinator owns events
+  base: 1182 -> l3e: 1181 error    api/search error: %s
+  base: 1687 -> l3e: 1688 error    Port %s still in use; aborting.
+  base: 1690 -> l3e: 1691 info     Killed. Exiting.
+  base: 1695 -> l3e: 1688 error    Port %s still in use; aborting.
+  base: 1704 -> l3e: 1705 info     No process listening on %s:%s
+  base: 1717 -> l3e: 1718 info     No build/%s/ found; falling back to build/html/ for /%s/ — r
+lost: []
+levels: Counter({'info': 13, 'error': 6, 'debug': 2, 'warning': 2})

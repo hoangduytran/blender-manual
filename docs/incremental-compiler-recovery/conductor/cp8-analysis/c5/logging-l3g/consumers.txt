@@ -1,0 +1,16 @@
+$ git grep consumers of the blocked-publication path and of maintenance output (l3g base)
+tests/search/test_serving_generation.py:463:    def blocked(index, request):
+tests/search/test_serving_generation.py:474:    monkeypatch.setattr(ResidentIndex, "search", blocked)
+tools/livehtml/maintenance.py:14:class SearchMaintenance:
+tools/livehtml/maintenance.py:29:        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='livehtml-maintenance')
+tools/livehtml/maintenance.py:31:        self.blocked = set()
+tools/livehtml/maintenance.py:39:        left for the next publication. *retry* clears every blocked language first. With
+tools/livehtml/maintenance.py:40:        *schedule*, the first configured language that has a pending, unblocked update is
+tools/livehtml/maintenance.py:57:                    self.blocked.add(language)
+tools/livehtml/maintenance.py:62:                        self.blocked.add(language)
+tools/livehtml/maintenance.py:66:            self.blocked.clear()
+tools/livehtml/maintenance.py:69:                is_publishable = language in self.pending and language not in self.blocked
+tools/livehtml/serving_trace.py:110:        for the swap, so ``emit`` is never blocked by the file), then the file is opened in append
+tools/livehtml/watcher.py:404:            from livehtml.maintenance import SearchMaintenance
+tools/livehtml/watcher.py:405:            self.maintenance = SearchMaintenance(self.pending_search, router.codes, publish_search)
+tools/search/po_watcher.py:16:  * rebuilds HTML in a background thread so the poll loop is not blocked.

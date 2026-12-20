@@ -1,0 +1,221 @@
+mode=build limit=10
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -m pytest -q -p no:cacheprovider tests/incremental/test_warm_start.py tests/livehtml/test_english_edits.py tests/livehtml/test_language_renders.py tests/livehtml/test_live_session_ownership.py tests/livehtml/test_live_validation.py tests/translations/test_environment_git.py tests/translations/test_environment_git_abandoned.py tests/translations/test_environment_git_compaction.py tests/translations/test_environment_git_repeat.py tests/translations/test_environment_git_retention.py tests/translations/test_environment_git_startup.py tests/translations/test_incremental_compiler_native.py tests/translations/test_mihr_authoritative_faults.py tests/translations/test_mihr_edit_pins.py tests/translations/test_mihr_english_translated.py tests/translations/test_mihr_multidoc_native.py tests/translations/test_mihr_one_document_native.py tests/translations/test_mihr_partial_pins.py tests/translations/test_mihr_partition.py tests/translations/test_prewarmed_sphinx.py tests/assets/test_shared_assets.py
+11:13  up 8 days, 40 mins, 7 users, load averages: 6.19 6.54 7.65
+........................................................................ [ 17%]
+........................................................................ [ 35%]
+....................F................................ [ 48%]
+..........F........FF.............................s..................... [ 66%]
+........................................................................ [ 83%]
+.................................................................        [100%]
+=================================== FAILURES ===================================
+_ IncrementalCompilerTests.test_mo_batch_syncs_each_directory_once_before_the_receipt _
+
+self = <test_incremental_compiler_native.IncrementalCompilerTests testMethod=test_mo_batch_syncs_each_directory_once_before_the_receipt>
+
+    def test_mo_batch_syncs_each_directory_once_before_the_receipt(self):
+        """Sync pruning: the MO files of one save are synced one by one, their directories once, then acknowledged."""
+        from translations import incremental_compiler
+    
+        events = []
+        sync_directory, finish = incremental_compiler.sync_directory, receipts.Receipt.finish
+        directory = durability.sync_directory
+    
+        def record_directory(path):
+            events.append(('directory', Path(path)))
+            return sync_directory(path)
+    
+        def record_finish(receipt, *args, **kwargs):
+            events.append(('finish', None))
+            return finish(receipt, *args, **kwargs)
+    
+        self.catalog.get('Add', context='Brush').string = 'Batched brush text'
+        self.write()
+        with patch.object(incremental_compiler, 'sync_directory', record_directory), \
+                patch.object(receipts.Receipt, 'finish', record_finish), \
+                patch.object(durability, 'sync_directory',
+                             side_effect=lambda path: (events.append(('per-file', Path(path))), directory(path))):
+>           self.assertIsNotNone(self.fast.compile())
+                                 ^^^^^^^^^^^^^^^^^^^
+
+tests/translations/test_incremental_compiler_native.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tools/translations/incremental_compiler.py:257: in compile
+    result = self._compile_locked(cfg)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/translations/incremental_compiler.py:368: in _compile_locked
+    receipt.prepare(by_document, CompilationMode.INCREMENTAL, raw_hash)
+tools/translations/compiler_receipt.py:517: in prepare
+    durability.durable_json(self.path, dict(self.base(), status=ReceiptStatus.PREPARED.value, **retained,
+tools/common/durability.py:402: in durable_json
+    replace_if_changed(path, canonical_json(value) + JSON_LINE_END.encode(), mode=mode)
+tools/common/durability.py:383: in replace_if_changed
+    replace_file(path, data, mode=mode)
+tools/common/durability.py:303: in replace_file
+    sync_directory(path.parent, nofollow=nofollow)
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <MagicMock name='sync_directory' id='4420569136'>
+args = (PosixPath('/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-i8rli0nk/build/.translation_cache'),)
+kwargs = {'nofollow': False}
+
+    def _execute_mock_call(self, /, *args, **kwargs):
+        # separate from _increment_mock_call so that awaited functions are
+        # executed separately from their call, also AsyncMock overrides this method
+    
+        effect = self.side_effect
+        if effect is not None:
+            if _is_exception(effect):
+                raise effect
+            elif not _callable(effect):
+                result = next(effect)
+                if _is_exception(result):
+                    raise result
+            else:
+>               result = effect(*args, **kwargs)
+                         ^^^^^^^^^^^^^^^^^^^^^^^
+E               TypeError: IncrementalCompilerTests.test_mo_batch_syncs_each_directory_once_before_the_receipt.<locals>.<lambda>() got an unexpected keyword argument 'nofollow'
+
+/opt/homebrew/Cellar/python@3.14/3.14.10/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/mock.py:1247: TypeError
+----------------------------- Captured stdout call -----------------------------
+NATIVE compiler elapsed=0.0037s smart_mo_compile: tier 4 (shard): wrote=3 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "501a15fbc2172e7e80c93a9804b5f03932381c978baee6cf7303f4db42aca584", "language": "vi", "mutations": {"created": 3, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-i8rli0nk/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+_ test_receipt_rename_and_sync_are_the_generation_boundary[after-directory-sync] _
+
+workspace = <test_mihr_multidoc_native.NativeWorkspace testMethod=runTest>
+phase = 'after-directory-sync'
+
+    @pytest.mark.parametrize('phase', ['before-replace', 'after-replace', 'after-directory-sync'])
+    def test_receipt_rename_and_sync_are_the_generation_boundary(workspace, phase):
+        store, native, older = _acknowledged(workspace)
+        compiled = workspace.change({DISTINCT[1]: NEWER})
+        expected = ticket(workspace.cfg)
+        receipt_before = workspace.receipt.read_bytes()
+        proof = workspace.root / 'written-proof'
+        _apply(workspace, proof)
+        newer = store._head()
+        assert newer != older['revision']
+        env = build_commands.child_environment(workspace.config, 'vi')
+        result = subprocess.run([sys.executable, '-B', '-c', _RECEIPT_FAULT,
+                                 str(workspace.config.invocation_snapshot_path), str(proof), phase],
+                                env=env, capture_output=True, text=True, timeout=45)
+>       assert result.returncode == -signal.SIGKILL, result.stdout + result.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/translations/mihr_multi_proof.py", line 287, in acknowledge_reconciled
+E             acknowledge_multi_locked(cfg, ticket, completed, state, native_environment=native_environment,
+E             ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                                      partial=partial)
+E                                      ^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/translations/mihr_multi_proof.py", line 314, in acknowledge_multi_locked
+E             acknowledge_locked(cfg, ticket, completed, success=True, fragment_base=state.get(ProofKey.FRAGMENT_BASE),
+E             ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                                environment_pin={**pin, PinKey.SOURCES.value: sources} if is_partial_pin else pin,
+E                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                                native_environment=native_environment, partial=partial)
+E                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/translations/pending_invalidations.py", line 309, in acknowledge_locked
+E             durability.durable_json(receipt_path(cfg), previous)
+E             ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/common/durability.py", line 402, in durable_json
+E             replace_if_changed(path, canonical_json(value) + JSON_LINE_END.encode(), mode=mode)
+E             ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/common/durability.py", line 383, in replace_if_changed
+E             replace_file(path, data, mode=mode)
+E             ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/common/durability.py", line 303, in replace_file
+E             sync_directory(path.parent, nofollow=nofollow)
+E             ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E         TypeError: sync_receipt() got an unexpected keyword argument 'nofollow'
+E         
+E         The above exception was the direct cause of the following exception:
+E         
+E         Traceback (most recent call last):
+E           File "<string>", line 38, in <module>
+E             acknowledge_reconciled(cfg, proof, ticket, ticket.documents)
+E             ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           File "/private/tmp/claude-501/s/796286061145/scratchpad/cp8/c5l/C5h/wt2/tools/translations/mihr_multi_proof.py", line 290, in acknowledge_reconciled
+E             raise ReconciliationError('Missing or invalid durable MIHR document state proof') from exc
+E         translations.mihr_reconciliation.ReconciliationError: Missing or invalid durable MIHR document state proof
+E         
+E       assert 1 == -<Signals.SIGKILL: 9>
+E        +  where 1 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-B', '-c', "\nimport json\nimport o...rom exc\ntranslations.mihr_reconciliation.ReconciliationError: Missing or invalid durable MIHR document state proof\n').returncode
+E        +  and   <Signals.SIGKILL: 9> = signal.SIGKILL
+
+tests/translations/test_mihr_authoritative_faults.py:236: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+NATIVE compiler elapsed=0.0043s smart_mo_compile: tier 4 (shard): wrote=4 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 4, "input_fingerprint": "23847f769e2d4ab545e45171a49f906bbab7f094154677bfcfa15f3b56cd9397", "language": "vi", "mutations": {"created": 4, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-71vvg2lw/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0025s smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard) | COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "23847f769e2d4ab545e45171a49f906bbab7f094154677bfcfa15f3b56cd9397", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-71vvg2lw/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "256424a75b3785c5759d0a2cd245caac263bd3b74d803370a639420e40ebb2cc", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-71vvg2lw/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 2
+----------------------------- Captured stdout call -----------------------------
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "606483da23ecd3ca3f76c034144397a3298e01a7423265c4aa1a7fd2248e913d", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-71vvg2lw/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 3
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "c62d94bff60542af28f52e55cea4793bac339f880b40b7d0ff01f94d56bae2a8", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-71vvg2lw/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+___ test_materialization_crash_keeps_the_native_guard[directory-sync-before] ___
+
+workspace = <test_mihr_multidoc_native.NativeWorkspace testMethod=runTest>
+boundary = 'directory-sync', when = 'before'
+
+    @pytest.mark.parametrize('when', ['before', 'after'])
+    @pytest.mark.parametrize('boundary', ['file-sync', 'rename', 'directory-sync'])
+    def test_materialization_crash_keeps_the_native_guard(workspace, boundary, when):
+        store, native, pin = _acknowledged(workspace)
+        env = build_commands.child_environment(workspace.config, 'vi')
+        process = subprocess.run([sys.executable, '-B', '-c', _MATERIALIZE_FAULT,
+                                  str(workspace.config.invocation_snapshot_path), boundary, when],
+                                 env=env, capture_output=True, text=True, timeout=45)
+>       assert process.returncode == -signal.SIGKILL, process.stdout + process.stderr
+E       AssertionError: 
+E       assert 0 == -<Signals.SIGKILL: 9>
+E        +  where 0 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-B', '-c', "\nimport os\nfrom pathl...ative-mq2x41_e/build/.build_config.f74d44512df1.json', 'directory-sync', 'before'], returncode=0, stdout='', stderr='').returncode
+E        +  and   <Signals.SIGKILL: 9> = signal.SIGKILL
+
+tests/translations/test_mihr_authoritative_faults.py:293: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+NATIVE compiler elapsed=0.0037s smart_mo_compile: tier 4 (shard): wrote=4 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 4, "input_fingerprint": "4e037a49b6b6b9c1b5a5584da21786ac1ceb9ef2a93b78bf6bc9a62ec5be6ee0", "language": "vi", "mutations": {"created": 4, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-mq2x41_e/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0027s smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard) | COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "4e037a49b6b6b9c1b5a5584da21786ac1ceb9ef2a93b78bf6bc9a62ec5be6ee0", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-mq2x41_e/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "438e9d9daf5a180a27acbb00137f6836ba3ef6a466c0fb0f4dd25ce335fd64b7", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-mq2x41_e/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 2
+----------------------------- Captured stdout call -----------------------------
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "dd0cdafe3a2690f09869b7f34ec6607b0053f7acca7c5936cf8c4c4bf32c42ba", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-mq2x41_e/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 3
+___ test_materialization_crash_keeps_the_native_guard[directory-sync-after] ____
+
+workspace = <test_mihr_multidoc_native.NativeWorkspace testMethod=runTest>
+boundary = 'directory-sync', when = 'after'
+
+    @pytest.mark.parametrize('when', ['before', 'after'])
+    @pytest.mark.parametrize('boundary', ['file-sync', 'rename', 'directory-sync'])
+    def test_materialization_crash_keeps_the_native_guard(workspace, boundary, when):
+        store, native, pin = _acknowledged(workspace)
+        env = build_commands.child_environment(workspace.config, 'vi')
+        process = subprocess.run([sys.executable, '-B', '-c', _MATERIALIZE_FAULT,
+                                  str(workspace.config.invocation_snapshot_path), boundary, when],
+                                 env=env, capture_output=True, text=True, timeout=45)
+>       assert process.returncode == -signal.SIGKILL, process.stdout + process.stderr
+E       AssertionError: 
+E       assert 0 == -<Signals.SIGKILL: 9>
+E        +  where 0 = CompletedProcess(args=['/Volumes/1TB_BK/hoangduytran/Dev/pyenv_3140/bin/python3', '-B', '-c', "\nimport os\nfrom pathl...native-4crdzrye/build/.build_config.f74d44512df1.json', 'directory-sync', 'after'], returncode=0, stdout='', stderr='').returncode
+E        +  and   <Signals.SIGKILL: 9> = signal.SIGKILL
+
+tests/translations/test_mihr_authoritative_faults.py:293: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+NATIVE compiler elapsed=0.0039s smart_mo_compile: tier 4 (shard): wrote=4 skipped=0 deleted=0 orphans=0 elapsed=0.00s | COMPILER_RECEIPT {"affected_document_count": 4, "input_fingerprint": "4e037a49b6b6b9c1b5a5584da21786ac1ceb9ef2a93b78bf6bc9a62ec5be6ee0", "language": "vi", "mutations": {"created": 4, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-4crdzrye/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 24, "written_bytes": 24}}
+NATIVE compiler elapsed=0.0024s smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard) | COMPILER_RECEIPT {"affected_document_count": 0, "input_fingerprint": "4e037a49b6b6b9c1b5a5584da21786ac1ceb9ef2a93b78bf6bc9a62ec5be6ee0", "language": "vi", "mutations": {"created": 0, "modified": 0, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-4crdzrye/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+COMPILER_RECEIPT {"affected_document_count": 3, "input_fingerprint": "438e9d9daf5a180a27acbb00137f6836ba3ef6a466c0fb0f4dd25ce335fd64b7", "language": "vi", "mutations": {"created": 0, "modified": 3, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-4crdzrye/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 24, "serialized_bytes": 24, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 2
+----------------------------- Captured stdout call -----------------------------
+COMPILER_RECEIPT {"affected_document_count": 1, "input_fingerprint": "dd0cdafe3a2690f09869b7f34ec6607b0053f7acca7c5936cf8c4c4bf32c42ba", "language": "vi", "mutations": {"created": 0, "modified": 1, "removed": 0}, "path": "/private/var/folders/yz/wm3sg7hx66d9vwky0105b_km0000gn/T/stage7b01-native-4crdzrye/build/.translation_cache/vi.compile-receipt.json", "render_status": "not_tracked", "status": "compiled", "unresolved_io": {"read_bytes": 0, "serialized_bytes": 0, "written_bytes": 0}}
+MIHR durable document state acknowledged vi generation 3
+=========================== short test summary info ============================
+FAILED tests/translations/test_incremental_compiler_native.py::IncrementalCompilerTests::test_mo_batch_syncs_each_directory_once_before_the_receipt
+FAILED tests/translations/test_mihr_authoritative_faults.py::test_receipt_rename_and_sync_are_the_generation_boundary[after-directory-sync]
+FAILED tests/translations/test_mihr_authoritative_faults.py::test_materialization_crash_keeps_the_native_guard[directory-sync-before]
+FAILED tests/translations/test_mihr_authoritative_faults.py::test_materialization_crash_keeps_the_native_guard[directory-sync-after]
+4 failed, 401 passed, 1 skipped, 19 subtests passed in 396.39s (0:06:36)
+exit 1
+11:20  up 8 days, 47 mins, 7 users, load averages: 4.48 4.84 6.34
