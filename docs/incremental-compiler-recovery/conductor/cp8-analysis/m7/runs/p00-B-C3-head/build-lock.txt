@@ -1,0 +1,5 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/row.zsh build /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/rm-head /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/runs/p00-B-C3-head
+17:07  up 8 days,  6:34, 7 users, load averages: 2.40 2.22 2.27
+exit 0
+17:07  up 8 days,  6:34, 7 users, load averages: 2.37 2.22 2.26

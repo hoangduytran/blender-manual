@@ -1,0 +1,21 @@
+# option2-proposal.md sha256 0e1072a304d5fdef51cbba531b0fc64b6e029043b77f159c6cf243b974f11160
+run,samples,ext_cpu_mean,ext_running_max,limit_pct,max_running,option2_valid
+c01-B-C2-head,5,29.5,2,100.0,3,True
+c01-B-C3-head,9,29.0,2,100.0,3,True
+c01-B-C3-warn,10,30.3,3,100.0,3,True
+c02-A-C1-base,7,52.5,3,100.0,3,True
+c02-A-C1-head,6,48.5,2,100.0,3,True
+c02-B-C1-head,6,46.3,1,100.0,3,True
+c02-B-C1-warn,6,34.5,2,100.0,3,True
+c02-B-C2-head,4,31.1,1,100.0,3,True
+c02-B-C2-warn,4,32.4,1,100.0,3,True
+c02-B-C3-head,9,28.5,2,100.0,3,True
+c02-B-C3-warn,9,33.4,3,100.0,3,True
+c03-A-C1-base,6,29.0,2,100.0,3,True
+c03-A-C1-head,6,32.2,3,100.0,3,True
+c03-B-C1-head,6,40.6,2,100.0,3,True
+c03-B-C1-warn,6,35.1,3,100.0,3,True
+c03-B-C2-head,4,26.8,2,100.0,3,True
+c03-B-C2-warn,4,31.9,2,100.0,3,True
+c03-B-C3-head,9,39.3,2,100.0,3,True
+c03-B-C3-warn,10,65.8,2,100.0,3,True

@@ -1,0 +1,9 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m10/gen/arch.zsh
+16:15  up 8 days,  5:42, 7 users, load averages: 3.53 2.93 3.25
+0e105b8bc7b432d96850fcc9f82d087753d8571d
+      17
+............................................................             [100%]
+60 passed in 25.24s
+exit 0
+16:16  up 8 days,  5:43, 7 users, load averages: 3.44 2.95 3.25

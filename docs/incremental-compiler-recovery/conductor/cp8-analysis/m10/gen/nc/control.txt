@@ -1,0 +1,8 @@
+mode=build limit=10
+command: /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m10/gen/nc/control.py
+16:16  up 8 days,  5:44, 7 users, load averages: 3.35 2.99 3.25
+retired now: ['BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT', 'BF_STAGE7_SECTION_DIRTY'] | documented now: [] | documented count: 42
+after M10 ['Switch BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT (tools/flags.py:2) is retired in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: do not read it again', 'Switch BF_STAGE7_SECTION_DIRTY (tools/flags.py:1) is retired in docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md: do not read it again']
+before M10 (HEAD) []
+exit 0
+16:16  up 8 days,  5:44, 7 users, load averages: 3.35 2.99 3.25

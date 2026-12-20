@@ -1,0 +1,451 @@
+{
+ "breaches": [
+  {
+   "pair": "breach-2",
+   "breach": true,
+   "window_utc": [
+    "2026-12-20T16:00:35",
+    "2026-12-20T16:01:08"
+   ],
+   "source": "Conductor (R95-2): tail of a single-process tests/architecture run (A2) 16:00:35-~16:00:40; two short pytest runs ~16:00:39.5-16:00:41.3; AST probe ~16:01:00-16:01:08",
+   "affects": [
+    "p00-A-C1-base"
+   ],
+   "note": "falls inside p00-A-C1-base's measure-lock load wait (lock taken 16:00:35); that soak had not started"
+  },
+  {
+   "pair": "breach-1",
+   "breach": true,
+   "window_utc": [
+    "2026-12-20T16:01:33",
+    "2026-12-20T16:01:43"
+   ],
+   "source": "Conductor: lane test run, single pytest process ~9 s, lock check did not stop on measure",
+   "affects": [
+    "p00-A-C1-base"
+   ],
+   "note": "falls inside p00-A-C1-base's measure-lock load wait; that soak had not started"
+  }
+ ],
+ "excluded_pairs": [
+  {
+   "pair": "p00-A-C1",
+   "valid": false,
+   "reasons": [
+    "load after (2.85, 2.69, 3.2)",
+    "load after (2.59, 2.35, 2.46)"
+   ],
+   "contamination": [
+    "contaminated: breach-2 16:00:35-16:01:08 during ['p00-A-C1-base'] (falls inside p00-A-C1-base's measure-lock load wait (lock taken 16:00:35); that soak had not started)",
+    "contaminated: breach-1 16:01:33-16:01:43 during ['p00-A-C1-base'] (falls inside p00-A-C1-base's measure-lock load wait; that soak had not started)"
+   ]
+  },
+  {
+   "pair": "p00-B-C1",
+   "valid": false,
+   "reasons": [
+    "load after (2.56, 2.39, 2.43)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "p00-B-C2",
+   "valid": true,
+   "reasons": [],
+   "contamination": []
+  },
+  {
+   "pair": "p00-B-C3",
+   "valid": true,
+   "reasons": [],
+   "contamination": []
+  },
+  {
+   "pair": "c01-A-C1",
+   "valid": false,
+   "reasons": [
+    "load after (2.54, 2.15, 2.22) (2.54, 2.15, 2.22)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "c01-B-C1",
+   "valid": false,
+   "reasons": [
+    "load after (2.8, 2.19, 2.15) (2.8, 2.19, 2.15)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "c01-B-C2",
+   "valid": false,
+   "reasons": [
+    "load after (3.27, 2.44, 2.25) (3.27, 2.44, 2.25)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "c02-B-C1",
+   "valid": false,
+   "reasons": [
+    "load after (2.67, 2.18, 2.11) (2.67, 2.18, 2.11)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "c02-B-C2",
+   "valid": false,
+   "reasons": [
+    "load after (2.54, 2.22, 2.13) (2.54, 2.22, 2.13)"
+   ],
+   "contamination": []
+  },
+  {
+   "pair": "c03-B-C3",
+   "valid": false,
+   "reasons": [
+    "load after (2.97, 2.32, 2.15) (2.97, 2.32, 2.15)"
+   ],
+   "contamination": []
+  }
+ ],
+ "classes": {
+  "A-C1": {
+   "vi": {
+    "n_pairs": 2,
+    "d": {
+     "median": 0.7,
+     "q1": -0.7000000000000002,
+     "q3": 2.1,
+     "iqr": 2.8000000000000003,
+     "min": -2.1,
+     "max": 3.5
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 352.5,
+     "q1": 352.0,
+     "q3": 353.0,
+     "iqr": 1.0,
+     "min": 351.5,
+     "max": 353.5
+    },
+    "control": {
+     "median": 351.8,
+     "q1": 349.9,
+     "q3": 353.70000000000005,
+     "iqr": 3.800000000000068,
+     "min": 348.0,
+     "max": 355.6
+    },
+    "head_run_p95_max": 467.2,
+    "head_run_max": 467.2,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "base>head": 3.5,
+     "head>base": -2.1
+    }
+   },
+   "fr": {
+    "n_pairs": 2,
+    "d": {
+     "median": 0.6499999999999999,
+     "q1": -0.7250000000000002,
+     "q3": 2.025,
+     "iqr": 2.75,
+     "min": -2.1,
+     "max": 3.4
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 353.3,
+     "q1": 352.8,
+     "q3": 353.8,
+     "iqr": 1.0,
+     "min": 352.3,
+     "max": 354.3
+    },
+    "control": {
+     "median": 352.65,
+     "q1": 350.775,
+     "q3": 354.525,
+     "iqr": 3.75,
+     "min": 348.9,
+     "max": 356.4
+    },
+    "head_run_p95_max": 468.0,
+    "head_run_max": 468.0,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "base>head": 3.4,
+     "head>base": -2.1
+    }
+   },
+   "verdict": "INSUFFICIENT"
+  },
+  "B-C1": {
+   "vi": {
+    "n_pairs": 1,
+    "d": {
+     "median": -5.3,
+     "q1": -5.3,
+     "q3": -5.3,
+     "iqr": 0.0,
+     "min": -5.3,
+     "max": -5.3
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 351.5,
+     "q1": 351.5,
+     "q3": 351.5,
+     "iqr": 0.0,
+     "min": 351.5,
+     "max": 351.5
+    },
+    "control": {
+     "median": 356.8,
+     "q1": 356.8,
+     "q3": 356.8,
+     "iqr": 0.0,
+     "min": 356.8,
+     "max": 356.8
+    },
+    "head_run_p95_max": 419.9,
+    "head_run_max": 419.9,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "warn>head": -5.3
+    }
+   },
+   "fr": {
+    "n_pairs": 1,
+    "d": {
+     "median": -5.3,
+     "q1": -5.3,
+     "q3": -5.3,
+     "iqr": 0.0,
+     "min": -5.3,
+     "max": -5.3
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 352.3,
+     "q1": 352.3,
+     "q3": 352.3,
+     "iqr": 0.0,
+     "min": 352.3,
+     "max": 352.3
+    },
+    "control": {
+     "median": 357.6,
+     "q1": 357.6,
+     "q3": 357.6,
+     "iqr": 0.0,
+     "min": 357.6,
+     "max": 357.6
+    },
+    "head_run_p95_max": 420.9,
+    "head_run_max": 420.9,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "warn>head": -5.3
+    }
+   },
+   "verdict": "INSUFFICIENT"
+  },
+  "B-C2": {
+   "vi": {
+    "n_pairs": 1,
+    "d": {
+     "median": 5.2,
+     "q1": 5.2,
+     "q3": 5.2,
+     "iqr": 0.0,
+     "min": 5.2,
+     "max": 5.2
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 387.8,
+     "q1": 387.8,
+     "q3": 387.8,
+     "iqr": 0.0,
+     "min": 387.8,
+     "max": 387.8
+    },
+    "control": {
+     "median": 382.6,
+     "q1": 382.6,
+     "q3": 382.6,
+     "iqr": 0.0,
+     "min": 382.6,
+     "max": 382.6
+    },
+    "head_run_p95_max": 473.8,
+    "head_run_max": 473.8,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "warn>head": 5.2
+    }
+   },
+   "fr": {
+    "n_pairs": 1,
+    "d": {
+     "median": 5.2,
+     "q1": 5.2,
+     "q3": 5.2,
+     "iqr": 0.0,
+     "min": 5.2,
+     "max": 5.2
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 25.0,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 389.8,
+     "q1": 389.8,
+     "q3": 389.8,
+     "iqr": 0.0,
+     "min": 389.8,
+     "max": 389.8
+    },
+    "control": {
+     "median": 384.6,
+     "q1": 384.6,
+     "q3": 384.6,
+     "iqr": 0.0,
+     "min": 384.6,
+     "max": 384.6
+    },
+    "head_run_p95_max": 475.9,
+    "head_run_max": 475.9,
+    "s4_head_median_le_1000": true,
+    "d_median_by_order": {
+     "warn>head": 5.2
+    }
+   },
+   "verdict": "INSUFFICIENT"
+  },
+  "B-C3": {
+   "vi": {
+    "n_pairs": 2,
+    "d": {
+     "median": 1.4,
+     "q1": -0.20000000000000018,
+     "q3": 2.9999999999999996,
+     "iqr": 3.1999999999999997,
+     "min": -1.8,
+     "max": 4.6
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 132.4,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 2650.3,
+     "q1": 2647.65,
+     "q3": 2652.95,
+     "iqr": 5.299999999999727,
+     "min": 2645.0,
+     "max": 2655.6
+    },
+    "control": {
+     "median": 2648.9,
+     "q1": 2647.8500000000004,
+     "q3": 2649.95,
+     "iqr": 2.0999999999994543,
+     "min": 2646.8,
+     "max": 2651.0
+    },
+    "head_run_p95_max": 2676.9,
+    "head_run_max": 2676.9,
+    "s4_head_median_le_1000": false,
+    "d_median_by_order": {
+     "head>warn": -1.8,
+     "warn>head": 4.6
+    }
+   },
+   "fr": {
+    "n_pairs": 2,
+    "d": {
+     "median": 1.4,
+     "q1": -0.20000000000000018,
+     "q3": 2.9999999999999996,
+     "iqr": 3.1999999999999997,
+     "min": -1.8,
+     "max": 4.6
+    },
+    "d_ci": [
+     null,
+     null
+    ],
+    "ci_coverage": null,
+    "threshold_ms": 132.5,
+    "verdict": "INSUFFICIENT",
+    "head": {
+     "median": 2651.0,
+     "q1": 2648.35,
+     "q3": 2653.65,
+     "iqr": 5.300000000000182,
+     "min": 2645.7,
+     "max": 2656.3
+    },
+    "control": {
+     "median": 2649.6,
+     "q1": 2648.55,
+     "q3": 2650.6499999999996,
+     "iqr": 2.0999999999994543,
+     "min": 2647.5,
+     "max": 2651.7
+    },
+    "head_run_p95_max": 2677.6,
+    "head_run_max": 2677.6,
+    "s4_head_median_le_1000": false,
+    "d_median_by_order": {
+     "head>warn": -1.8,
+     "warn>head": 4.6
+    }
+   },
+   "verdict": "INSUFFICIENT"
+  }
+ },
+ "LG1": "NOT PASSED: ['INSUFFICIENT', 'INSUFFICIENT', 'INSUFFICIENT']"
+}

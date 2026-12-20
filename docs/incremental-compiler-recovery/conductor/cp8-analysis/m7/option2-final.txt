@@ -1,0 +1,52 @@
+c01-A-C1-base          not covered by proctree.csv
+c01-A-C1-head          not covered by proctree.csv
+c01-B-C1-head          not covered by proctree.csv
+c01-B-C1-warn          not covered by proctree.csv
+c01-B-C2-head          win= 20.8s n= 5 ext_cpu mean/max=29.5/33.4 ext_R mean/max=1.4/2 own_cpu mean/max=24.9/32.0
+c01-B-C2-warn          not covered by proctree.csv
+c01-B-C3-head          win= 46.7s n= 9 ext_cpu mean/max=29.0/54.3 ext_R mean/max=1.22/2 own_cpu mean/max=69.3/197.2
+c01-B-C3-warn          win= 46.8s n=10 ext_cpu mean/max=30.3/49.3 ext_R mean/max=1.6/3 own_cpu mean/max=84.7/199.1
+c02-A-C1-base          win= 31.3s n= 7 ext_cpu mean/max=52.5/119.2 ext_R mean/max=1.57/3 own_cpu mean/max=43.8/74.6
+c02-A-C1-head          win= 31.2s n= 6 ext_cpu mean/max=48.5/123.2 ext_R mean/max=1.33/2 own_cpu mean/max=39.2/77.9
+c02-B-C1-head          win= 31.1s n= 6 ext_cpu mean/max=46.3/104.8 ext_R mean/max=1/1 own_cpu mean/max=42.5/105.5
+c02-B-C1-warn          win= 31.2s n= 6 ext_cpu mean/max=34.5/55.6 ext_R mean/max=1.17/2 own_cpu mean/max=41.1/111.3
+c02-B-C2-head          win= 21.0s n= 4 ext_cpu mean/max=31.1/38.7 ext_R mean/max=1/1 own_cpu mean/max=24.8/41.6
+c02-B-C2-warn          win= 20.8s n= 4 ext_cpu mean/max=32.4/59.0 ext_R mean/max=1/1 own_cpu mean/max=40.6/113.8
+c02-B-C3-head          win= 46.7s n= 9 ext_cpu mean/max=28.5/75.0 ext_R mean/max=1.11/2 own_cpu mean/max=68.8/197.6
+c02-B-C3-warn          win= 46.6s n= 9 ext_cpu mean/max=33.4/93.0 ext_R mean/max=1.33/3 own_cpu mean/max=88.2/198.7
+c03-A-C1-base          win= 31.2s n= 6 ext_cpu mean/max=29.0/36.3 ext_R mean/max=1.33/2 own_cpu mean/max=40.3/93.5
+c03-A-C1-head          win= 31.4s n= 6 ext_cpu mean/max=32.2/38.3 ext_R mean/max=1.5/3 own_cpu mean/max=49.8/111.5
+c03-B-C1-head          win= 31.3s n= 6 ext_cpu mean/max=40.6/84.2 ext_R mean/max=1.17/2 own_cpu mean/max=22.6/58.0
+c03-B-C1-warn          win= 31.4s n= 6 ext_cpu mean/max=35.1/43.3 ext_R mean/max=1.5/3 own_cpu mean/max=45.6/79.6
+c03-B-C2-head          win= 21.0s n= 4 ext_cpu mean/max=26.8/38.9 ext_R mean/max=1.25/2 own_cpu mean/max=52.7/110.8
+c03-B-C2-warn          win= 21.0s n= 4 ext_cpu mean/max=31.9/39.6 ext_R mean/max=1.25/2 own_cpu mean/max=34.0/72.9
+c03-B-C3-head          win= 46.7s n= 9 ext_cpu mean/max=39.3/107.5 ext_R mean/max=1.33/2 own_cpu mean/max=76.0/196.7
+c03-B-C3-warn          win= 47.0s n=10 ext_cpu mean/max=65.8/103.1 ext_R mean/max=1.7/2 own_cpu mean/max=81.4/199.9
+p00-A-C1-base          not covered by proctree.csv
+p00-A-C1-head          not covered by proctree.csv
+p00-B-C1-head          not covered by proctree.csv
+p00-B-C1-warn          not covered by proctree.csv
+p00-B-C2-head          not covered by proctree.csv
+p00-B-C2-warn          not covered by proctree.csv
+p00-B-C3-head          not covered by proctree.csv
+p00-B-C3-warn          not covered by proctree.csv
+option2-proposal.md sha256 0e1072a304d5fdef51cbba531b0fc64b6e029043b77f159c6cf243b974f11160
+option2 c01-B-C2-head: VALID
+option2 c01-B-C3-head: VALID
+option2 c01-B-C3-warn: VALID
+option2 c02-A-C1-base: VALID
+option2 c02-A-C1-head: VALID
+option2 c02-B-C1-head: VALID
+option2 c02-B-C1-warn: VALID
+option2 c02-B-C2-head: VALID
+option2 c02-B-C2-warn: VALID
+option2 c02-B-C3-head: VALID
+option2 c02-B-C3-warn: VALID
+option2 c03-A-C1-base: VALID
+option2 c03-A-C1-head: VALID
+option2 c03-B-C1-head: VALID
+option2 c03-B-C1-warn: VALID
+option2 c03-B-C2-head: VALID
+option2 c03-B-C2-warn: VALID
+option2 c03-B-C3-head: VALID
+option2 c03-B-C3-warn: VALID

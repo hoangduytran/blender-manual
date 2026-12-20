@@ -1,0 +1,6 @@
+mode=build limit=10
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m10/gen/metrics.zsh
+16:15  up 8 days,  5:42, 7 users, load averages: 3.72 2.94 3.26
+fe364f92b exit 0
+exit 0
+16:15  up 8 days,  5:42, 7 users, load averages: 3.53 2.93 3.25

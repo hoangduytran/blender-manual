@@ -1,0 +1,6 @@
+3.14.10 darwin
+killpg zombie group SIGTERM PermissionError [Errno 1] Operation not permitted
+killpg zombie group SIGKILL PermissionError [Errno 1] Operation not permitted
+handler: poll() -> None
+handler: wait(3) TimeoutExpired after 3.0s although the child was killed at once
+child state after handler:  Z

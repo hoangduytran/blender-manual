@@ -1,0 +1,1 @@
+{"run": "p00-A-C1-base", "tree": "base", "cls": "C1", "build_rc": 0, "rc": 0, "po_ok": true, "load_before": [2.17, 2.48, 3.17], "load_after": [2.85, 2.69, 3.2], "project_records": {}, "valid": false, "reasons": ["load after (2.85, 2.69, 3.2)"], "measure_wall_s": 848.2}

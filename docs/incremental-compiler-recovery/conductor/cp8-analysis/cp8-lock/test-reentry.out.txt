@@ -1,0 +1,11 @@
+held=89274
+cp8 lock: re-entry refused: lock already held by pid 89274 in this process tree (run run-suite.sh directly, not inside run-locked.sh)
+rc=97 secs=0.0061850547790527344
+held=89289 self=89289
+foreign marker rc=0: cp8 lock: warning: ignoring stale lock marker CP8_LOCK_HELD=1 (owner is 'none')
+REACHED
+dead marker rc=0
+release case rc=0: after=unset
+REACQ
+CHILD
+PASS

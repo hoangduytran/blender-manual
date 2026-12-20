@@ -1,0 +1,6 @@
+strict-wait 2026-12-20T19:08:43 2.29 2.20 2.12
+strict-wait 2026-12-20T19:13:44 2.59 2.30 2.18
+strict-wait 2026-12-20T19:18:46 2.92 2.35 2.21
+strict-wait-done 2026-12-20T19:20:46 waited=720s
+before 2026-12-20T19:20:46 { 1.57 2.02 2.10 } | 19:20  up 8 days,  8:48, 7 users, load averages: 1.57 2.02 2.10
+after 2026-12-20T19:21:56 { 2.08 2.06 2.10 } | 19:21  up 8 days,  8:49, 7 users, load averages: 2.08 2.06 2.10

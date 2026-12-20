@@ -1,0 +1,1 @@
+{"run": "c02-B-C1-warn", "tree": "warn", "cls": "C1", "build_rc": 0, "rc": 0, "po_ok": true, "load_before": [1.49, 1.9, 2.02], "load_after": [2.67, 2.18, 2.11], "uptime_before": [2.02, 2.08, 2.09], "uptime_after": [2.67, 2.18, 2.11], "project_records": {}, "valid": false, "reasons": ["load after (2.67, 2.18, 2.11) (2.67, 2.18, 2.11)"], "measure_wall_s": 179.4}

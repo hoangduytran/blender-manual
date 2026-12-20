@@ -1,0 +1,1 @@
+{"run": "c03-B-C2-head", "tree": "head", "cls": "C2", "build_rc": 0, "rc": 0, "po_ok": true, "load_before": [1.8, 1.92, 2.01], "load_after": [1.91, 1.96, 2.02], "uptime_before": [2.13, 1.99, 2.04], "uptime_after": [1.91, 1.96, 2.02], "project_records": {"INFO": 38}, "valid": true, "reasons": [], "measure_wall_s": 90.1}

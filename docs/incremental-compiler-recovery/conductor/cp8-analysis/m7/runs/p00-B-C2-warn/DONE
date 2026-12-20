@@ -1,0 +1,1 @@
+{"run": "p00-B-C2-warn", "tree": "warn", "cls": "C2", "build_rc": 0, "rc": 0, "po_ok": true, "load_before": [2.43, 2.43, 2.44], "load_after": [1.89, 2.17, 2.32], "project_records": {}, "valid": true, "reasons": [], "measure_wall_s": 209.4}

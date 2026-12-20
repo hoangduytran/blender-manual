@@ -1,0 +1,35 @@
+{
+  "catalogues": {
+    "fr": {
+      "bytes": 18364102,
+      "complete": true,
+      "context": 0,
+      "entries": 45246,
+      "fuzzy": 0,
+      "identical": true,
+      "obsolete": 16535,
+      "plural": 0,
+      "sha256": "188190c5398baaca61da16943685a01734be35638f578860c2ccff8a3e1628a6"
+    },
+    "vi": {
+      "bytes": 19621618,
+      "complete": true,
+      "context": 0,
+      "entries": 48406,
+      "fuzzy": 3,
+      "identical": true,
+      "obsolete": 15017,
+      "plural": 0,
+      "sha256": "9e4533ba7f72caaa12b0a7e46ebfcba5d30fb2048681a3d12dc70581a824a4bf"
+    }
+  },
+  "counts": {
+    "images": 184,
+    "includes": 0,
+    "selected": 21,
+    "supporting": 34,
+    "total_rst": 56
+  },
+  "ok": true,
+  "problems": []
+}

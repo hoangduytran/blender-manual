@@ -1,0 +1,24 @@
+# M7 valid pairs per comparison and class, frozen rule (plan.md v4 §5) vs option 2 (frozen proposal)
+# option 2 verdicts from option2-verdicts.csv (option2-proposal.md sha256 0e1072a304d5fdef51cbba531b0fc64b6e029043b77f159c6cf243b974f11160); pilot p00 excluded; minimum per class = 10
+# option 2 = the frozen §5 conditions except the after-soak load, replaced by the proposal criterion;
+#   a run without proctree.csv coverage (started before 18:17 UTC) is "not covered" (default: re-run).
+
+pair       order       frozen  option2      frozen-rule reasons
+c01-A-C1   base>head   False   not covered  load after (2.54, 2.15, 2.22) (2.54, 2.15, 2.22)
+c01-B-C1   warn>head   False   not covered  load after (2.8, 2.19, 2.15) (2.8, 2.19, 2.15)
+c01-B-C2   warn>head   False   not covered  load after (3.27, 2.44, 2.25) (3.27, 2.44, 2.25)
+c01-B-C3   warn>head   True    valid        
+c02-A-C1   head>base   True    valid        
+c02-B-C1   head>warn   False   valid        load after (2.67, 2.18, 2.11) (2.67, 2.18, 2.11)
+c02-B-C2   head>warn   False   valid        load after (2.54, 2.22, 2.13) (2.54, 2.22, 2.13)
+c02-B-C3   head>warn   True    valid        
+c03-A-C1   base>head   True    valid        
+c03-B-C1   warn>head   True    valid        
+c03-B-C2   warn>head   True    valid        
+c03-B-C3   warn>head   False   valid        load after (2.97, 2.32, 2.15) (2.97, 2.32, 2.15)
+
+class   counted  frozen valid  option2 valid  option2 not covered
+A-C1          3             2              2                    1
+B-C1          3             1              2                    1
+B-C2          3             1              2                    1
+B-C3          3             2              3                    0

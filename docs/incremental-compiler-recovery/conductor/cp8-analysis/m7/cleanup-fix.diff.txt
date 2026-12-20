@@ -1,0 +1,82 @@
+7,8c7,10
+< cleanup(): on SIGTERM/SIGINT, terminates the running child process group and restores the pristine catalogues in the
+< three m7 clones if they differ. It touches nothing outside S/cp8/m7.
+---
+> cleanup (fixed v6, see cleanup-fix.md): the SIGTERM/SIGINT handler only records the signal and sends SIGTERM to the
+> running child's process group (tolerating a group that is already gone or only a zombie); a timer escalates to SIGKILL
+> after KILL_AFTER_S. The main thread reaps the child through Popen.wait() as usual, then raises SystemExit; main()'s
+> `finally` restores the pristine catalogues of the three m7 clones whatever the exit path. Touches nothing outside S/cp8/m7.
+16a19
+> import threading
+85a89,101
+> KILL_AFTER_S = 120
+> stop_signal = None
+> 
+> 
+> def signal_group(proc, sig):
+>     """Send *sig* to *proc*'s process group. A group that is gone (ESRCH) or holds only unreaped zombies (EPERM on
+>     macOS) needs nothing more, so both are ignored; the caller's Popen.wait() reaps the leader."""
+>     try:
+>         os.killpg(proc.pid, sig)
+>     except (ProcessLookupError, PermissionError):
+>         pass
+> 
+> 
+87,94c103,116
+<     if child is not None and child.poll() is None:
+<         os.killpg(child.pid, signal.SIGTERM)
+<         try:
+<             child.wait(120)
+<         except subprocess.TimeoutExpired:
+<             os.killpg(child.pid, signal.SIGKILL)
+<     restore_pristine()
+<     sys.exit(128 + signum)
+---
+>     """Signal handler: record the stop and ask the child group to stop. No waiting, reaping or file work here: the
+>     handler may run inside Popen.wait() in the same thread, whose non-reentrant lock a nested wait/poll cannot take."""
+>     global stop_signal
+>     if stop_signal is not None:     # a stop is already in progress: a repeated signal changes nothing
+>         return
+>     stop_signal = signum
+>     proc = child
+>     if proc is not None and proc.returncode is None:
+>         signal_group(proc, signal.SIGTERM)
+>         timer = threading.Timer(KILL_AFTER_S, signal_group, (proc, signal.SIGKILL))
+>         timer.daemon = True
+>         timer.start()
+>     else:
+>         raise SystemExit(128 + signum)
+96a119,123
+> def check_stop():
+>     if stop_signal is not None:
+>         raise SystemExit(128 + stop_signal)
+> 
+> 
+98a126
+>     check_stop()
+100,101c128,132
+<     rc = child.wait()
+<     child = None
+---
+>     try:
+>         rc = child.wait()
+>     finally:
+>         child = None
+>     check_stop()
+235,236c266,278
+<     phase = sys.argv[1]
+<     import threading
+---
+>     try:
+>         run_phase(sys.argv[1])
+>     except SystemExit as exc:
+>         if stop_signal is not None:
+>             log(f'stopped by signal {stop_signal}; child group signalled, reaped; catalogues restored next')
+>         raise
+>     finally:
+>         signal.signal(signal.SIGTERM, signal.SIG_IGN)   # nothing may interrupt the restore
+>         signal.signal(signal.SIGINT, signal.SIG_IGN)
+>         restore_pristine()
+> 
+> 
+> def run_phase(phase):

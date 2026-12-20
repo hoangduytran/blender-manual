@@ -1,0 +1,1 @@
+{"run": "p00-B-C1-head", "tree": "head", "cls": "C1", "build_rc": 0, "rc": 0, "po_ok": true, "load_before": [1.93, 2.38, 2.43], "load_after": [2.47, 2.44, 2.45], "project_records": {"INFO": 38}, "valid": true, "reasons": [], "measure_wall_s": 210.8}

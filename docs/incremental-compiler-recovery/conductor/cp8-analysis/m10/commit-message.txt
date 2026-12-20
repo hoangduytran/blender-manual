@@ -1,0 +1,24 @@
+CP8 M10 (C5z): documentation reconciled with the code after C5 and M4. Documentation only.
+
+New graph report at fe364f92b (cp8-analysis/report-cycles-fe364f92b.md, raw cycles-fe364f92b.txt) made with the
+committed generator (reviewer-pack dependency-graph.py and test_architecture report()). There are no runtime
+import cycles, and the cycle, feedback and layering baselines are all empty. 21 private names remain. The C5j ones
+link to cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md, the single list, and are not copied. Code metrics are in
+cp8-analysis/fe364f92b.json, and CODE-CONSOLIDATION-REPORT.md has a new §5 for the state after C5 and M4.
+report-switches.md has a new §5 for the post-M4 inventory: three modes (static/offline, LiveHTML without MIHR,
+LiveHTML with MIHR, which is opt-in), and the per-document fallback is always on where a serving endpoint exists.
+M4B-DOC: BF_STAGE7_SECTION_DIRTY and BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT, removed in C1, are now on a
+"Retired switches" line, so check g refuses them. tools/INCREMENTAL_MANUAL.md describes the modes. Outdated
+statements in the LEDGER (C1, R8, M2, M10, M11, E1, Q3, TD-1, TD-2), CODE-CONSOLIDATION-REPORT,
+PER-DOCUMENT-FALLBACK, MARKER-INVESTIGATION, REVISION_1.9, native-acceptance and the b78a2c8f8/ab537aa55 analysis
+reports get "superseded" notes. No historical text is deleted or rewritten.
+
+1. Introduced: report-cycles-fe364f92b.md, cycles-fe364f92b.txt, fe364f92b.json; post-M4 sections in report-switches.md (§5) and CODE-CONSOLIDATION-REPORT.md (§5); a Modes section in tools/INCREMENTAL_MANUAL.md; one "Retired switches" line (BF_STAGE7_SECTION_DIRTY, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT).
+2. Superseded: report-cycles-ab537aa5.md as the current graph; the b78a2c8f8 analysis reports and the outdated LEDGER, plan and design statements listed above, each marked with a superseded note.
+3. Removed: none. Historical text is kept; obsolete documentation statements are marked superseded instead.
+4. Remains, and why: historical reports and records stay as evidence (standing restriction). Reviewer-pack and c4p4 evidence scripts still export retired switches, which are ignored if set; they are kept unedited as evidence.
+5. Temporary or experimental code remaining: none.
+6. Permanent behavioural coverage preserved: yes. No code or test changes. tests/architecture/test_architecture.py passes 60 of 60 with the new inventory. A negative control shows that check g refuses both newly retired names, and accepted them before this change.
+7. Unnecessary complexity or duplication: none. The C5j exceptions are linked, not copied.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

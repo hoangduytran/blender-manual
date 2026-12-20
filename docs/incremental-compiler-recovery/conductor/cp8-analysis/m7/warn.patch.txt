@@ -1,0 +1,13 @@
+diff --git a/tools/common/process_logging.py b/tools/common/process_logging.py
+index 3f3d73705..1052a00fa 100644
+--- a/tools/common/process_logging.py
++++ b/tools/common/process_logging.py
+@@ -82,7 +82,7 @@ def configure_process_logging() -> None:
+         setattr(handler, _OWNED, True)
+         root.addHandler(handler)
+         root.setLevel(logging.WARNING)
+-    _set_project_level(logging.DEBUG if TranslationOptions.from_environment(os.environ).verbose else logging.INFO)
++    _set_project_level(logging.WARNING)  # M7 counterfactual (measurement only): project INFO and DEBUG records off
+ 
+ 
+ def use_debug_level() -> None:

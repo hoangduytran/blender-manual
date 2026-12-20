@@ -1,0 +1,21 @@
+19a20
+>   unset CP8_LOCK_HELD   # R103-3: after release, children and re-acquires must not be refused
+34a36,49
+>   # R103-1 re-entry guard: a process that already holds the lock (marker exported by the holder)
+>   # must not queue again; that would wait forever on itself. Fail fast, never wait, never exit 0.
+>   # R103-4: refuse only when the marker's pid is alive and is the recorded lock owner; a stale or
+>   # foreign marker is reported and dropped, so it cannot block everything.
+>   if [ -n "${CP8_LOCK_HELD:-}" ]; then
+>     local MP=
+>     [ -r $CP8_LOCK/owner ] && read -r MP _ < $CP8_LOCK/owner
+>     if [ "$MP" = "$CP8_LOCK_HELD" ] && /bin/kill -0 "$CP8_LOCK_HELD" 2>/dev/null; then
+>       print -u2 -- "cp8 lock: re-entry refused: lock already held by pid $CP8_LOCK_HELD in this process tree (run run-suite.sh directly, not inside run-locked.sh)"
+>       exit 97
+>     fi
+>     print -u2 -- "cp8 lock: warning: ignoring stale lock marker CP8_LOCK_HELD=$CP8_LOCK_HELD (owner is '${MP:-none}')"
+>     unset CP8_LOCK_HELD
+>   fi
+40c55
+<     if [ "$HEAD" = "$CP8_TICKET" ] && mkdir $CP8_LOCK 2>/dev/null; then break; fi
+---
+>     if [ "$HEAD" = "$CP8_TICKET" ] && mkdir $CP8_LOCK 2>/dev/null; then export CP8_LOCK_HELD=$$; break; fi

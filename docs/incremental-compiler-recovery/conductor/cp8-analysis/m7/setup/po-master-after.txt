@@ -1,0 +1,4 @@
+tests/locale/fr/LC_MESSAGES/blender_manual.po: OK
+tests/locale/fr/LC_MESSAGES/sphinx.po: OK
+tests/locale/vi/LC_MESSAGES/blender_manual.po: OK
+tests/locale/vi/LC_MESSAGES/sphinx.po: OK

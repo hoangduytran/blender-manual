@@ -1,0 +1,25 @@
+A-C1 vi n=2 head med=352.5 IQR=1.0 max=353.5 | control med=351.8 | d med=0.7 IQR=2.8 CI=[None, None] T=25.0 -> INSUFFICIENT
+A-C1 fr n=2 head med=353.3 IQR=1.0 max=354.3 | control med=352.6 | d med=0.6 IQR=2.8 CI=[None, None] T=25.0 -> INSUFFICIENT
+B-C1 vi n=1 head med=351.5 IQR=0.0 max=351.5 | control med=356.8 | d med=-5.3 IQR=0.0 CI=[None, None] T=25.0 -> INSUFFICIENT
+B-C1 fr n=1 head med=352.3 IQR=0.0 max=352.3 | control med=357.6 | d med=-5.3 IQR=0.0 CI=[None, None] T=25.0 -> INSUFFICIENT
+B-C2 vi n=1 head med=387.8 IQR=0.0 max=387.8 | control med=382.6 | d med=5.2 IQR=0.0 CI=[None, None] T=25.0 -> INSUFFICIENT
+B-C2 fr n=1 head med=389.8 IQR=0.0 max=389.8 | control med=384.6 | d med=5.2 IQR=0.0 CI=[None, None] T=25.0 -> INSUFFICIENT
+B-C3 vi n=2 head med=2650.3 IQR=5.3 max=2655.6 | control med=2648.9 | d med=1.4 IQR=3.2 CI=[None, None] T=132.4 -> INSUFFICIENT
+B-C3 fr n=2 head med=2651.0 IQR=5.3 max=2656.3 | control med=2649.6 | d med=1.4 IQR=3.2 CI=[None, None] T=132.5 -> INSUFFICIENT
+LG-1: NOT PASSED: ['INSUFFICIENT', 'INSUFFICIENT', 'INSUFFICIENT']
+
+1-min load rise over the soak, by class, arm and position (pilot included, marked p00):
+C1 base first  n=3 median=0.68 values=['c01:0.5', 'c03:0.74', 'p00:0.68']
+C1 base second n=1 median=0.58 values=['c02:0.58']
+C1 head first  n=2 median=0.67 values=['c02:0.78', 'c02:0.55']
+C1 head second n=6 median=0.79 values=['c01:0.98', 'c01:1.24', 'c03:0.76', 'c03:0.59', 'p00:0.81', 'p00:0.68']
+C1 warn first  n=3 median=0.80 values=['c01:0.8', 'c03:0.51', 'p00:0.83']
+C1 warn second n=1 median=1.18 values=['c02:1.18']
+C2 head first  n=1 median=0.79 values=['c02:0.79']
+C2 head second n=3 median=0.51 values=['c01:1.5', 'c03:0.11', 'p00:0.51']
+C2 warn first  n=3 median=0.18 values=['c01:0.31', 'c03:0.18', 'p00:0.11']
+C2 warn second n=1 median=0.40 values=['c02:0.4']
+C3 head first  n=1 median=0.37 values=['c02:0.37']
+C3 head second n=3 median=0.66 values=['c01:0.7', 'c03:0.66', 'p00:0.29']
+C3 warn first  n=3 median=0.60 values=['c01:0.43', 'c03:1.19', 'p00:0.6']
+C3 warn second n=1 median=0.31 values=['c02:0.31']

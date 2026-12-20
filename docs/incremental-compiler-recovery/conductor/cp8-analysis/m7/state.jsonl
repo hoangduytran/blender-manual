@@ -1,0 +1,18 @@
+{"pair": "breach-2", "breach": true, "window_utc": ["2026-12-20T16:00:35", "2026-12-20T16:01:08"], "source": "Conductor (R95-2): tail of a single-process tests/architecture run (A2) 16:00:35-~16:00:40; two short pytest runs ~16:00:39.5-16:00:41.3; AST probe ~16:01:00-16:01:08", "affects": ["p00-A-C1-base"], "note": "falls inside p00-A-C1-base's measure-lock load wait (lock taken 16:00:35); that soak had not started"}
+{"pair": "breach-1", "breach": true, "window_utc": ["2026-12-20T16:01:33", "2026-12-20T16:01:43"], "source": "Conductor: lane test run, single pytest process ~9 s, lock check did not stop on measure", "affects": ["p00-A-C1-base"], "note": "falls inside p00-A-C1-base's measure-lock load wait; that soak had not started"}
+{"pair": "p00-A-C1", "comparison": "A", "cls": "C1", "order": ["base", "head"], "valid": false, "runs": ["p00-A-C1-base", "p00-A-C1-head"], "reasons": ["load after (2.85, 2.69, 3.2)", "load after (2.59, 2.35, 2.46)"]}
+{"pair": "p00-B-C1", "comparison": "B", "cls": "C1", "order": ["warn", "head"], "valid": false, "runs": ["p00-B-C1-warn", "p00-B-C1-head"], "reasons": ["load after (2.56, 2.39, 2.43)"]}
+{"pair": "p00-B-C2", "comparison": "B", "cls": "C2", "order": ["warn", "head"], "valid": true, "runs": ["p00-B-C2-warn", "p00-B-C2-head"], "reasons": []}
+{"pair": "p00-B-C3", "comparison": "B", "cls": "C3", "order": ["warn", "head"], "valid": true, "runs": ["p00-B-C3-warn", "p00-B-C3-head"], "reasons": []}
+{"pair": "c01-A-C1", "comparison": "A", "cls": "C1", "order": ["base", "head"], "valid": false, "runs": ["c01-A-C1-base", "c01-A-C1-head"], "reasons": ["load after (2.54, 2.15, 2.22) (2.54, 2.15, 2.22)"]}
+{"pair": "c01-B-C1", "comparison": "B", "cls": "C1", "order": ["warn", "head"], "valid": false, "runs": ["c01-B-C1-warn", "c01-B-C1-head"], "reasons": ["load after (2.8, 2.19, 2.15) (2.8, 2.19, 2.15)"]}
+{"pair": "c01-B-C2", "comparison": "B", "cls": "C2", "order": ["warn", "head"], "valid": false, "runs": ["c01-B-C2-warn", "c01-B-C2-head"], "reasons": ["load after (3.27, 2.44, 2.25) (3.27, 2.44, 2.25)"]}
+{"pair": "c01-B-C3", "comparison": "B", "cls": "C3", "order": ["warn", "head"], "valid": true, "runs": ["c01-B-C3-warn", "c01-B-C3-head"], "reasons": []}
+{"pair": "c02-A-C1", "comparison": "A", "cls": "C1", "order": ["head", "base"], "valid": true, "runs": ["c02-A-C1-head", "c02-A-C1-base"], "reasons": []}
+{"pair": "c02-B-C1", "comparison": "B", "cls": "C1", "order": ["head", "warn"], "valid": false, "runs": ["c02-B-C1-head", "c02-B-C1-warn"], "reasons": ["load after (2.67, 2.18, 2.11) (2.67, 2.18, 2.11)"]}
+{"pair": "c02-B-C2", "comparison": "B", "cls": "C2", "order": ["head", "warn"], "valid": false, "runs": ["c02-B-C2-head", "c02-B-C2-warn"], "reasons": ["load after (2.54, 2.22, 2.13) (2.54, 2.22, 2.13)"]}
+{"pair": "c02-B-C3", "comparison": "B", "cls": "C3", "order": ["head", "warn"], "valid": true, "runs": ["c02-B-C3-head", "c02-B-C3-warn"], "reasons": []}
+{"pair": "c03-A-C1", "comparison": "A", "cls": "C1", "order": ["base", "head"], "valid": true, "runs": ["c03-A-C1-base", "c03-A-C1-head"], "reasons": []}
+{"pair": "c03-B-C1", "comparison": "B", "cls": "C1", "order": ["warn", "head"], "valid": true, "runs": ["c03-B-C1-warn", "c03-B-C1-head"], "reasons": []}
+{"pair": "c03-B-C2", "comparison": "B", "cls": "C2", "order": ["warn", "head"], "valid": true, "runs": ["c03-B-C2-warn", "c03-B-C2-head"], "reasons": []}
+{"pair": "c03-B-C3", "comparison": "B", "cls": "C3", "order": ["warn", "head"], "valid": false, "runs": ["c03-B-C3-warn", "c03-B-C3-head"], "reasons": ["load after (2.97, 2.32, 2.15) (2.97, 2.32, 2.15)"]}

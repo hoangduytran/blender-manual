@@ -1,0 +1,13 @@
+$ /Volumes/1TB_BK/mini_sequoia/Dev/pyenv_3140/bin/python3 -I cleanup_dryrun.py   # 2026-12-20T19:48:34Z, driver.py sha256 dfe32c8aab4418e127db45fab800fe1e1825e9c6bd6212340229c4abd121efa2, cleanup_dryrun.py sha256 e735a34a76f54e883a22420625de4b954033f4c263e6f4b047da88a3d8959b45
+trap_exits     exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] traceback=False -> PASS
+   stderr: restore: warn vi
+ignores_term   exit=143 seconds=5.1 catalogue_restored=True leftover_pids=[] traceback=False -> PASS
+   stderr: restore: warn vi
+between_steps  exit=143 seconds=2.1 catalogue_restored=True leftover_pids=[] traceback=False -> PASS
+   stderr: restore: warn vi
+zombie_group   exit=143 seconds=0.6 catalogue_restored=True leftover_pids=[] traceback=False -> PASS
+   stderr: restore: warn vi
+double_signal  exit=143 seconds=2.3 catalogue_restored=True leftover_pids=[] traceback=False -> PASS
+   stderr: restore: warn vi
+ALL PASS
+exit 0

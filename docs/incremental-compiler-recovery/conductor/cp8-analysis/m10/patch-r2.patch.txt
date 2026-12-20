@@ -1,0 +1,771 @@
+diff --git a/docs/incremental-compiler-recovery/REVISION_1.9.md b/docs/incremental-compiler-recovery/REVISION_1.9.md
+index 6f18239cc..8cc385491 100644
+--- a/docs/incremental-compiler-recovery/REVISION_1.9.md
++++ b/docs/incremental-compiler-recovery/REVISION_1.9.md
+@@ -16,6 +16,10 @@ The final checkpoint passed cold watcher restart with stale Find recovery, HTTP-
+ 
+ The opt-in `BF_LIVEHTML_INCREMENTAL_RECOVERY=1` uses the existing compiler receipt for recovery in the synchronized managed watcher. The current master PO is authoritative. The compiler holds the language lock while it checks the input, records intent, syncs changed MO files, and commits the new generation and compact recovery data. HTML and Find still consume the same accepted changes. Durable Sphinx acknowledgement remains separate.
+ 
++> **Superseded (CP8 M4-b, `fe364f92b`, 2026-12-20; noted by M10).** `BF_LIVEHTML_INCREMENTAL_RECOVERY` is
++> retired and ignored if set. Incremental compiler recovery is now part of `BF_LIVEHTML_MIHR=1`. See
++> `conductor/cp8-analysis/report-switches.md` §5. The rest of this record is kept as written.
++
+ The receipt has a versioned recovery field bound to the root path and filesystem identity, language, compiler epoch, and full verified baseline projection. Each frame records the previous and new raw PO fingerprints, exact generation, gettext identities, both effective translation values, occurrences and owners, and the changed MO files' SHA-256 digests. A checksum covers the recovery field. Format and flag changes go through conventional parsing.
+ 
+ The first reserve retains the verified projection inode with a hard link. The existing exact PO snapshot stays available for the conventional compiler. Warm saves add recovery frames and update only the changed in-memory records. The phase that formerly wrote two full files and the final projection acknowledgement becomes a check of the receipt already synced before rendering.
+diff --git a/docs/incremental-compiler-recovery/conductor/CODE-CONSOLIDATION-REPORT.md b/docs/incremental-compiler-recovery/conductor/CODE-CONSOLIDATION-REPORT.md
+index 57b8be040..a4611d226 100644
+--- a/docs/incremental-compiler-recovery/conductor/CODE-CONSOLIDATION-REPORT.md
++++ b/docs/incremental-compiler-recovery/conductor/CODE-CONSOLIDATION-REPORT.md
+@@ -80,6 +80,9 @@ Structural indicators: one hidden import cycle of 37 modules through function-le
+ (none on main); 41 private names used across modules at 64 sites (1 on main); 205 function-level
+ imports (4 on main); 38 environment names added, of which 10 temporary development and 4 obsolete.
+ 
++*Superseded (M10):* these were the indicators at b78a2c8f8. At `fe364f92b` there is no runtime import cycle, and
++23 of the 38 added environment names remain. §5 has the current figures.
++
+ ## 3. Consolidation plan (increments; each tested, committed and measured separately)
+ 
+ - **C1 Dead and obsolete code (HIGH):** stage 2B–5A resource experiments and the
+@@ -108,8 +111,11 @@ imports (4 on main); 38 environment names added, of which 10 temporary developme
+   out of `watcher.py` (breaks the upward imports); merge the duplicated warm start in
+   `prewarmed_sphinx`; one tier-4 commit sequence in `smart_mo_compile`; LiveHTML switches resolved
+   once in the build configuration.
++  *Status (M10):* C5a, C5b, C5d, C5e, C5h, C5k and C5c+C5g2 are done (LEDGER P127–P173). C5f, C5g, C5i and
++  C5j are deferred (`DEFERRED-MAINTENANCE.md`). The LiveHTML mode is resolved once, in `ManagedBuildOptions`.
+ - **C6 Tests and diagnostics:** one `nearest_rank`; path setup only in `tests/conftest.py`;
+   metrics split between the pytest suite and measurement scripts; evidence untouched.
++  *Status (M10):* C6-a, C6-c and C6-g were done in the parallel lane (P164). The rest of C6 is deferred.
+ 
+ Kept as they are: native Sphinx fallback, unmanaged builds (`shared_assets.py`), Git-disabled
+ operation, recovery paths, opt-in Git persistence, standard `fsync` default, `sha1_to_rev.py`,
+@@ -119,6 +125,10 @@ Open points: the unresolved-reference record is written but never read by recove
+ (`compiler_receipt.load_unresolved`, investigate); main independently split the incremental
+ compiler into `tools/incremental/*` (integration-time issue, not CP8).
+ 
++*Superseded in part (M10):* "markers and parallel languages become the MIHR default" in the next paragraph went
++differently. C3f retired the paragraph table and its switch, so markers are not a default but the only locator.
++Parallel languages are still opt-in (`BF_LIVEHTML_PARALLEL_LANGUAGES`, `report-switches.md` §5.2).
++
+ Owner decisions 06:02 (programme §Q): markers and parallel languages become the MIHR default in a
+ separate commit after combined qualification; environment-Git migration code retired only if old
+ private repositories, pins and history are preserved and a rebuilt baseline is verified (cloned
+@@ -136,7 +146,7 @@ private Git history, no Git persistence by default, no merge into main.
+ 
+ ### C1 notes
+ 
+-- Kept against the analysis: `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` (set by `tests/manual_shared_acceptance.py`, documented in `INCREMENTAL_MANUAL.md`; folded into C5 switch work); `mihr_markers.splice` (used by `tests/conductor/marker_probe.py`); `catalogue_capture.IdentityField.DEVICE/INODE` (the 5-field layout is checked by `incremental_compiler`); `compiler_receipt.UnresolvedIo` (used; the writer now uses its keys); `prepared_tree.main()` (documented standalone CLI); `generated_assets.language_codes` (used by `tests/manual_warm_benchmark.py` in a subprocess).
++- Kept against the analysis: `BF_SHARED_STAGE5D`/`BF_SHARED_STAGE6` (set by `tests/manual_shared_acceptance.py`, documented in `INCREMENTAL_MANUAL.md`; folded into C5 switch work); *(superseded: both retired in M4-a `ef521cb22`, P169)* `mihr_markers.splice` (used by `tests/conductor/marker_probe.py`); `catalogue_capture.IdentityField.DEVICE/INODE` (the 5-field layout is checked by `incremental_compiler`); `compiler_receipt.UnresolvedIo` (used; the writer now uses its keys); `prepared_tree.main()` (documented standalone CLI); `generated_assets.language_codes` (used by `tests/manual_warm_benchmark.py` in a subprocess).
+ - Four manifest helpers moved unchanged (same AST) from `legacy_preparation` into `prepared_tree`; seven importers updated.
+ - One-time effect: `sphinx_static_assets` hashes its own source and `sphinx_ui.py`, so existing managed roots regenerate their generated static assets once (cache rebuild, no behaviour change). Old preview roots built with `-t shared_stage5` cannot be re-verified (disposable).
+ - Removed files are kept outside the repository for the conductor's review; Git history holds them.
+@@ -227,8 +237,60 @@ investigation in C6 with failure capture.
+   edges assigned to C3 and C5, 5 layering exceptions, 37 private cross-module names, each an entry with
+   owner, retirement and reason; none may grow. Independent reviewers planted violations twice; all are
+   caught (the first review found two gaps, both closed).
++  *Superseded (M10):* at `fe364f92b`, `CYCLE_EDGES`, `ALLOWED_FEEDBACK_EDGES` and `LAYER_BASELINE` are all
++  empty (C5d P165, C5e-2 P160). The private names are the accepted exceptions in `PRIVATE_BASELINE`, which are listed
++  once in `cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`. See §5.
+ - Intermittent failures: (1) Sphinx's process-wide translators let an earlier in-process French build
+   change a later Vietnamese label; fixed in the test build helper and by an autouse reset; (2) the REPEAT
+   catalogue's `POT-Creation-Date` was the minute of writing; it is now the REPEAT revision time, so a
+   regenerated catalogue is byte-identical. The step 1 failure was never captured; (1) is its likely cause.
+ - dd4185bf was published early by the owner's CLAUDE.md push; its exact-commit qualification passed (P114).
++
++## 5. State after C5 and M4 (code `fe364f92b`; CP8 M10, 2026-12-20)
++
++Added by the M10 docs reconciliation. The sections above stay as they were written. Where one of them states
++something now outdated, it carries a short *Superseded (M10)* note pointing here.
++
++Method as in §1 (`reviewer-pack/scripts/code-metrics.py`, raw `cp8-analysis/fe364f92b.json`). Handwritten
++production excludes `tools/git/sha1_to_rev.py` (9,286 code lines).
++
++| Point | Handwritten files | Code lines | Functions / classes | Internal imports | Env names | Tests (exact-commit suite) |
++| --- | --- | --- | --- | --- | --- | --- |
++| b78a2c8f8 (step 1) | 137 | 31,602 | 1,760 / 257 | 445 | 61 | 954 passed, 2 skipped |
++| 810c897f (C2d, last row of §4) | 129 | 30,486 | 1,670 / 244 | 415 | 59 | 966 passed, 2 skipped |
++| **fe364f92b (M4 done)** | **130** | **32,569** | **1,645 / 237** | **425** | **46** | **1,794 passed, 2 skipped (P173)** |
++
++Code lines grew by 2,083 between 810c897f and fe364f92b. C3 to M4 removed whole mechanisms: the single-document
++lane, the paragraph table, the warm-native writer and background Find (M4-b alone: tools +89/−880), and pin
++deletion. The work also added required functionality and its owners: per-document fallback recovery, the C4 shared
++English capture and the C4p browser configuration, F1 shutdown, `common.scratch`, `common.process_logging` and
++`common.serving_control`, and the D-2 Find deadline. The increments are recorded one by one in the LEDGER
++(P116–P173), each with its own retirement assessment. Functions, classes and environment names went down. The test
++suite grew from 966 to 1,796 collected tests.
++
++**Structure** (current graph: `cp8-analysis/report-cycles-fe364f92b.md`):
++
++| Measure | b78a2c8f8 (§2) | 810c897f (§C2b–C2d) | fe364f92b |
++| --- | --- | --- | --- |
++| Runtime import cycle groups | one of 37 modules | 21 and 4 modules | **none** |
++| Feedback edges / edges frozen in cycles | — | 12 / 70 | **0 / 0** |
++| Layering exceptions | — | 5 | **0** |
++| Private cross-module names | 41 names at 64 sites | 37 | 21 names at 25 sites (see below) |
++| Function-level imports | 205 (§2 count) | 258 records at ab537aa5 (graph walker) | 192 records (graph walker); none holds a cycle |
++
++**Private API exceptions.** The 15 C5j entries (`incremental_compiler` → `smart_mo_compile` and the search reader of
++the tier cache) are listed once, in `cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`. The other 6 are entries of
++`PRIVATE_BASELINE` in `tests/architecture/test_architecture.py`, each with owner and reason.
++
++**Modes and switches.** Three modes are supported: static/offline, LiveHTML without MIHR, and LiveHTML with MIHR,
++which is opt-in through `BF_LIVEHTML_MIHR=1`. `ManagedBuildOptions` resolves the mode once. The per-document
++fallback is always on wherever a serving endpoint exists, and only the MIHR lane opens one. Native
++`run_parallel_search` serves Find in static, unmanaged and non-MIHR LiveHTML. Retired switches: STAGE7_SECTION_DIRTY,
++ENVIRONMENT_GIT_COMPACT (C1); the four MIHR lane switches (C3e); MARKERS (C3f); SHARED_STAGE5D/6 and PARTITION
++(M4-a); SYNC_FIND, DOM, INCREMENTAL_RECOVERY, FAST and BACKGROUND_SEARCH (M4-b). Current inventory:
++`cp8-analysis/report-switches.md` §5. User-visible branch switches went from 26 to 12.
++
++**Plan status.** C1, C2, C3 (including C3f) and C4 (including C4p) are done. Of C5: C5a, C5b, C5d, C5e, C5h,
++C5k, C5c and C5g2, plus the L1–L5, logging and lifecycle lanes, are done. C5f, C5g, C5i (C5i-d and C5i-h were done in the
++parallel lane, P164 and P171) and C5j (API tidying; C5j-b recorded the exceptions, P172) are deferred under the owner's 13:07 scope freeze, together with the rest of C6 (`DEFERRED-MAINTENANCE.md`). The
++open point on `compiler_receipt.load_unresolved` in §3 is not reassessed here.
+diff --git a/docs/incremental-compiler-recovery/conductor/DEFERRED-MAINTENANCE.md b/docs/incremental-compiler-recovery/conductor/DEFERRED-MAINTENANCE.md
+index 09495f04a..ca14476d3 100644
+--- a/docs/incremental-compiler-recovery/conductor/DEFERRED-MAINTENANCE.md
++++ b/docs/incremental-compiler-recovery/conductor/DEFERRED-MAINTENANCE.md
+@@ -63,4 +63,4 @@ Each entry gives its source and why it is safe to defer.
+ | M4B-NB3 | M4-b review | No test reaches the `prewarmed_sphinx._child` fallback (`return _FAILED`) | Also survives on base |
+ | M4B-NB5 | M4-b review | `soak.py` `Soak.stop()` should record the watcher's exit status | Harness |
+ | M4B-N3 | M4-b author | `write_index` could use `durability.replace_file` | Reassess |
+-| M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation |
++| M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation. **Resolved by M10:** both are on a "Retired switches" line in `cp8-analysis/report-switches.md` §5. No production code reads either one, and check g now refuses them. |
+diff --git a/docs/incremental-compiler-recovery/conductor/LEDGER.md b/docs/incremental-compiler-recovery/conductor/LEDGER.md
+index 7ad023a29..9611b256b 100644
+--- a/docs/incremental-compiler-recovery/conductor/LEDGER.md
++++ b/docs/incremental-compiler-recovery/conductor/LEDGER.md
+@@ -47,7 +47,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ 
+ | ID | Requirement | Status | Implementation | Remaining |
+ | --- | --- | --- | --- | --- |
+-| C1 | One config resolution, distinct fingerprints | VERIFIED (unit) | `tools/common/build_config.py` `MultiLanguageBuildConfig` | MIHR flags bypass the resolver (`os.environ.get` in `common/constants.py`); Git flags use it. Consolidate (C-3) |
++| C1 | One config resolution, distinct fingerprints | VERIFIED (unit) | `tools/common/build_config.py` `MultiLanguageBuildConfig` | MIHR flags bypass the resolver (`os.environ.get` in `common/constants.py`); Git flags use it. Consolidate (C-3) *Superseded (CP8 M10, code fe364f92b):* M4-a made `common.build_config.ManagedBuildOptions{managed, mihr}` the one resolver of the managed mode (P169). The MIHR lane switches it folded in are retired (`cp8-analysis/report-switches.md` §5). The child processes still read `BF_LIVEHTML_MIHR` directly in `compiler_receipt`, `incremental_compiler` and `prewarmed_sphinx` (deferred M4-F9). |
+ | C2 | `make` interface ≡ launcher | UNDERQUALIFIED | `Makefile`, `tools/launcher.py` | Windows not run; documented as macOS-only for managed |
+ | C3 | Root ownership marker, locks, refuse traversal | VERIFIED (unit) | `resources/managed_command.py`, `test_managed_command.py`, traversal tests | Document lock order (§4 asks) |
+ | C4 | Legacy `build/` intact | VERIFIED (process) | | |
+@@ -63,7 +63,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ | R5 | CSS/JS → resource publish + browser refresh, no HTML | PARTIAL | token/marker unit tests, ETag `test_asset_revalidation_changes_after_replacement` | Browser-level refresh test missing (F-RES-1) |
+ | R6 | Override spelling: one of `images` / `_images` | PARTIAL | Watcher routes both; `resources/images.py:118` enumerates only `_images` | Reconcile code + docs (F-RES-2) |
+ | R7 | Mixed resource + document events in one batch | UNDERQUALIFIED | `test_simultaneous_and_po_only`; native CSS+PO batch in browser acceptance | Native mixed resource + RST batch |
+-| R8 | Generated per-language assets not overwritten through links | VERIFIED (unit) | `generated_assets.py`, `sphinx_static_guard.py` | |
++| R8 | Generated per-language assets not overwritten through links | VERIFIED (unit) | `generated_assets.py`, `sphinx_static_guard.py` | *Superseded (CP8 M10):* `sphinx_static_guard.py` was retired in C1 `87d80f89d` with the Stage 2B–5A experiments. The surviving coverage is listed in `CODE-CONSOLIDATION-REPORT.md` "C1 removed tests". |
+ 
+ ## D. Events and lifecycle (§6, §6.1, §14)
+ 
+@@ -91,7 +91,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ | ID | Requirement | Status | Implementation / tests | Remaining |
+ | --- | --- | --- | --- | --- |
+ | M1 | Prewarmed native renderer, page proof | VERIFIED | `prewarmed_sphinx.py` | |
+-| M2 | Plain standalone paragraph fragment | VERIFIED | `mihr_paragraph_group.is_plain_paragraph/is_sentence`, `mihr_authoritative.reconcile_fragment` | `is_sentence` excludes most real sentences with `,;:()'"-/` etc. — eligibility far narrower than "independent paragraphs" (M-ELIG-0) |
++| M2 | Plain standalone paragraph fragment | VERIFIED | `mihr_paragraph_group.is_plain_paragraph/is_sentence`, `mihr_authoritative.reconcile_fragment` | `is_sentence` excludes most real sentences with `,;:()'"-/` etc. — eligibility far narrower than "independent paragraphs" (M-ELIG-0) *Superseded (CP8 M10):* `reconcile_fragment` and the single-document lane were retired in C3d `7e705b562`. `is_plain_paragraph` and `is_sentence` were removed before CP8 (`3ce6751af`, text is opaque). Markers locate elements (`mihr_paragraph_group.is_marked_paragraph`; C3f `7e5fcab7f`), and `mihr_multi_render.reconcile_generation` renders. |
+ | M3 | Inline emphasis/literal, abbr/kbd, external link, unchanged-target xref, custom inline role | MISSING | Rejected by shape check (`len(node)==1 and Text`) and `_PARAGRAPH` regex | Design §9 table: "fragment after native parity" (M-ELIG-1) |
+ | M4 | Definition-list term (no glossary/classifier) | MISSING | parent must be section/document | M-ELIG-2 |
+ | M5 | Image alt with unchanged URI/geometry | MISSING | | M-ELIG-3 |
+@@ -99,8 +99,8 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ | M7 | Paragraphs inside admonitions/list items (safe enclosing subtrees) | MISSING | parent check rejects | M-ELIG-4 |
+ | M8 | Context/plural messages in MIHR | MISSING (by design: fallback until Sphinx lookup parity) | `\x00` prefix fails `is_sentence` | M-ELIG-5 |
+ | M9 | Adaptive selector (fragment / subtree / document), no trial of all routes | MISSING | | M-SELECT |
+-| M10 | Grouped ≤50 records, ≤12 docs, 256 occurrences, 48,000 chars | VERIFIED (50 bound), UNDERQUALIFIED (12/256/48k bounds untested) | `MAX_CHANGES`, `MAX_MIHR_DOCUMENTS`, `MAX_PARAGRAPHS`, `MAX_BASELINE_CHARACTERS` | Bound tests (M-BOUNDS) |
+-| M11 | Occurrence index reusable beyond prior native render | PARTIAL | Tables acquired only from a prior native render (`native_occurrences`), stored in receipt `mihr_fragment_base` | Index for broader scopes; cold/warm footprint |
++| M10 | Grouped ≤50 records, ≤12 docs, 256 occurrences, 48,000 chars | VERIFIED (50 bound), UNDERQUALIFIED (12/256/48k bounds untested) | `MAX_CHANGES`, `MAX_MIHR_DOCUMENTS`, `MAX_PARAGRAPHS`, `MAX_BASELINE_CHARACTERS` | Bound tests (M-BOUNDS) *Superseded (CP8 M10):* the document bound is `MAX_MIHR_DOCUMENTS` = 64 since C3f (P136). The 12-document limit and `mihr_document_limit()` are retired. |
++| M11 | Occurrence index reusable beyond prior native render | PARTIAL | Tables acquired only from a prior native render (`native_occurrences`), stored in receipt `mihr_fragment_base` | Index for broader scopes; cold/warm footprint. *Superseded (CP8 M10):* `native_occurrences` was retired in C3f `7e5fcab7f`, together with the paragraph table. The receipt field is now `compiler_keys.ReceiptField.MIHR_FRAGMENT_BASE` (C5d). |
+ | M12 | RST paragraph-only edits via MIHR | MISSING (design: future, requires structural diff) | Source edits always native | Keep native; low priority |
+ | M13 | Multi-page publication behind one serving switch | VERIFIED | `mihr_multi_render.reconcile_generation`, `ServingState` | |
+ | M14 | Durable ack separate from serving | VERIFIED | receipt ticket; fault tests | |
+@@ -304,7 +304,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ 
+ | ID | Requirement | Status | Detail | Remaining |
+ | --- | --- | --- | --- | --- |
+-| E1 | Inventory native search producers | VERIFIED (Conductor inventory 2026-12-16) | `StandaloneHTMLBuilder.search=True`; `IndexBuilder` load/feed/dump on every native render; MIHR patches `searchindex.js` every eligible save (`mihr_authoritative._index_terms/_index_data`, `mihr_multi_render.NativeIndexUpdate`); stemmer JS from `prepared_tree.native_stemmers`; stock `search.html` served for `/search.html` without `q` | |
++| E1 | Inventory native search producers | VERIFIED (Conductor inventory 2026-12-16) | `StandaloneHTMLBuilder.search=True`; `IndexBuilder` load/feed/dump on every native render; MIHR patches `searchindex.js` every eligible save (`mihr_authoritative._index_terms/_index_data`, `mihr_multi_render.NativeIndexUpdate`); stemmer JS from `prepared_tree.native_stemmers`; stock `search.html` served for `/search.html` without `q` | *Superseded (CP8 M10):* `_index_terms` became the public `mihr_authoritative.index_terms` in C3a `6b2c3add3`. `_index_data` was retired in C3d `7e705b562`. |
+ | E2 | NFC normalization parity | VERIFIED (unit, CP2) | `index_searcher.search_batch` normalizes the query to NFC; vi catalogue audited: 96,892 msgid/msgstr lines, 0 non-NFC; `tests/search/test_find_unicode_parity.py` | Re-audit fr and other catalogues when present |
+ | E3 | Tone-fold fallback snippets/highlights use original text | VERIFIED (unit, CP2) | `_record_matches` maps folded spans back with `_folded_offsets`; whole-word now checked on original text | Browser check of highlight on a folded query (CP6) |
+ | E4 | Retire managed stemmer processing after parity | MISSING | Plan: guarded `builder.search=False` in `managed_sphinx_hook` for managed LiveHTML, mode-aware asset lists, `/search.html` → overlay | One-time managed re-render; parity oracle must use same flag |
+@@ -317,7 +317,7 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ | --- | --- | --- | --- | --- |
+ | Q1 | Native `repeatable.po` / `.pkl.gz` / mismatch / fingerprint | VERIFIED | `repeatable_builder.py`; parity in rev 2.2 matched states | |
+ | Q2 | MIHR keeps QA artifacts correct | VERIFIED for qualified paragraphs (verified, not regenerated) | proof checks QA artifacts unchanged | Must regenerate when a future eligible scope can change REPEAT records |
+-| Q3 | External ZIP exporter located and contract verified | DECISION | Not found in Manual repo history (all branches), the PO editor (`find-replace`), `~/bin`, `~/.local/bin`, `Dev/programming`, `Dev/tran`. Only ZIP: `~/Downloads/BLENDER-MIHR-REV21.TJKqsp/repeatable-qa-verification.zip` (flat `repeatable.po` + `repeatable.pkl.gz`), a qualification round-trip, not an exporter. Known raw consumers: `tools/repeatable_links.py`, `tools/serve_repeatable.py` (retired presentation) | Ask user for exporter location; do not invent one |
++| Q3 | External ZIP exporter located and contract verified | DECISION | Not found in Manual repo history (all branches), the PO editor (`find-replace`), `~/bin`, `~/.local/bin`, `Dev/programming`, `Dev/tran`. Only ZIP: `~/Downloads/BLENDER-MIHR-REV21.TJKqsp/repeatable-qa-verification.zip` (flat `repeatable.po` + `repeatable.pkl.gz`), a qualification round-trip, not an exporter. Known raw consumers: `tools/repeatable_links.py`, `tools/serve_repeatable.py` (retired presentation) | Ask user for exporter location; do not invent one. *Superseded (CP8 M10):* `tools/repeatable_links.py` and `tools/serve_repeatable.py` were deleted in `e05e30b4e`. |
+ | Q4 | Pills only in shared JS/CSS; no server REPEAT work | VERIFIED | `reading_hints.js` with `reading_hints.json` behind `get_config`/`manual_config.json`; server mechanism retired (P129); toggle publishes with no render (P130 cold liveall) | |
+ 
+ ## K. Recovery and sustained operation (§15, instruction §8)
+@@ -346,8 +346,8 @@ Note: one `sudo: a password is required` line appeared in the suite output witho
+ 
+ | ID | Item | Plan |
+ |---|---|---|
+-| TD-1 | `tools/livehtml/watcher.py` (about 1,340 lines) holds several responsibilities | Standards audit: decompose into independently testable components with explicit ownership; preserve qualified behaviour and performance. No new responsibilities meanwhile. |
+-| TD-2 | `tools/common/build_config.py` (about 1,250 lines) | Same. |
++| TD-1 | `tools/livehtml/watcher.py` (about 1,340 lines) holds several responsibilities | Standards audit: decompose into independently testable components with explicit ownership; preserve qualified behaviour and performance. No new responsibilities meanwhile. *Superseded (CP8 M10, fe364f92b):* the file now has 1,678 lines. C2 moved out lock and session handling, and C5 moved out image geometry and the configuration refusals (`ManagedBuildOptions.validate`). Moving `LanguageRenders` out is deferred (C5f, `DEFERRED-MAINTENANCE.md`). |
++| TD-2 | `tools/common/build_config.py` (about 1,250 lines) | Same. *Superseded (CP8 M10, fe364f92b):* the file now has 1,611 lines. It is the one resolver of the managed mode (`ManagedBuildOptions`, M4-a). No further split is scheduled in CP8. |
+ | TD-3 | `EnvironmentGit._git` and `MihrRepository._git` both build Git command lines with overlapping `-c` settings (P44 moved the rest of the shared plumbing to `private_git.py`) | **Closed in P47**: one builder, `private_git.run_git`. |
+ | TD-4 | Owner rules written for another project do not fit this repository yet: no sandbox test runner (`ctl/run_tests.sh`), `re` instead of `regex` (29 modules under `tools/`, `regex` not a dependency), `print` log lines that the soak tools parse instead of `debug_log()`; one test polls with `time.sleep` (`test_environment_git_compaction.py:74`, from `bf7fe6266`) | Standards audit: decide with the owner per rule; adopt repository-wide or record the exception. |
+ | TD-5 | Composition root: `LiveSnapshots` and `EnvironmentGit` open their own `MihrRepository` handle instead of receiving one (independent audit rule 11). Not a correctness issue (a handle is paths; locks are files) | With TD-1: pass one repository from the watcher and the prewarmed child. |
+diff --git a/docs/incremental-compiler-recovery/conductor/MARKER-INVESTIGATION.md b/docs/incremental-compiler-recovery/conductor/MARKER-INVESTIGATION.md
+index c6aa44c27..47af94beb 100644
+--- a/docs/incremental-compiler-recovery/conductor/MARKER-INVESTIGATION.md
++++ b/docs/incremental-compiler-recovery/conductor/MARKER-INVESTIGATION.md
+@@ -228,6 +228,10 @@ dependency-aware multi-document marking, and native, using measured costs.
+ 
+ ## 9. M1 result (2026-12-18): live marker path for the current scope
+ 
++*Superseded (CP8 C3f, 7e5fcab7f, LEDGER P136; noted by M10):* the switch below is
++retired. Markers are MIHR's only locator, the paragraph table is gone, and
++`BF_LIVEHTML_MIHR` is the only MIHR control.
++
+ Switch `BF_LIVEHTML_MIHR_MARKERS=1` (off by default; the fragment path is unchanged
+ when it is off). In the multi-document path (`mihr_multi_occurrences.prepare_document`)
+ the new element of every changed occurrence now comes from Sphinx's whole-document
+diff --git a/docs/incremental-compiler-recovery/conductor/PER-DOCUMENT-FALLBACK.md b/docs/incremental-compiler-recovery/conductor/PER-DOCUMENT-FALLBACK.md
+index a0e558356..2dc02f8f4 100644
+--- a/docs/incremental-compiler-recovery/conductor/PER-DOCUMENT-FALLBACK.md
++++ b/docs/incremental-compiler-recovery/conductor/PER-DOCUMENT-FALLBACK.md
+@@ -237,6 +237,11 @@ durability operation:**
+ 3. Authoritative Git environment.
+ 4. Default on after qualification; the switch remains for one release.
+ 
++> **Superseded (CP8 M4-a, `ef521cb22`, LEDGER P169; noted by M10).** Step 4 went further than planned. The
++> per-document fallback is always on wherever a serving endpoint exists, and its switch
++> `BF_LIVEHTML_MIHR_PARTITION` was retired, not kept for a release (`mihr_multi_render.partition_possible`). Since
++> M4-b, only the MIHR lane opens a serving endpoint. See `cp8-analysis/report-switches.md` §5.1.
++
+ ## 4. Measures
+ 
+ For each run: documents per generation, |M|, |R|, reasons; save → HTTP and
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/cycles-fe364f92b.txt b/docs/incremental-compiler-recovery/conductor/cp8-analysis/cycles-fe364f92b.txt
+new file mode 100644
+index 000000000..5e67d258d
+--- /dev/null
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/cycles-fe364f92b.txt
+@@ -0,0 +1,77 @@
++# Generated at code fe364f92b (worktree of 0e105b8bc, documentation-only on top) by CP8 M10, 2026-12-20.
++# Commands (under run-locked.sh build): python3 -I tests/architecture/test_architecture.py <root>; python3 -I reviewer-pack/scripts/dependency-graph.py <root>
++== test_architecture.report() ==
++131 modules, 454 runtime module edges, 358 top-level
++private cross-module uses: 25 (21 distinct names)
++rename common.build_config::MultiLanguageBuildConfig.to_json: directory not synced here
++rename common.po_catalog::write_po_atomic: syncs its directory
++rename ext.repeatable_builder::_write_text_atomic: directory not synced here
++rename reduced_manual.fixture::_sync_implementation: directory not synced here
++rename reduced_manual.fixture::_sync_sources: directory not synced here
++rename reduced_manual.fixture::_write_manifest: directory not synced here
++rename reduced_manual.fixture::copy_if_changed: directory not synced here
++rename reduced_manual.fixture::write_source_inventory: directory not synced here
++rename resources.images::atomic_copy: directory not synced here
++rename resources.images::set_link: directory not synced here
++rename search.heading_cache::cached_sections: directory not synced here
++rename search.index_builder::write_index: syncs its directory
++rename translations.environment_git::EnvironmentGit._retire_legacy: syncs its directory
++rename translations.incremental_compiler::DeferredCache.persist: syncs its directory
++rename translations.mihr_repository::MihrRepository.initialize: syncs its directory
++rename translations.mihr_repository::MihrRepository.salvage: syncs its directory
++rename utils_maintenance.image_optimize::exec: directory not synced here
++rename utils_maintenance.update_screenshots::move_old_to_preview: directory not synced here
++lock common.scratch::OwnedScratch.__init__: [116]
++lock common.scratch::discard_abandoned_scratch: [243]
++lock resources.prepared_tree::lock: [340]
++lock search.heading_cache::cached_sections: [102]
++lock translations.pending_invalidations::render_lock: [73]
++lock translations.private_git::timed_flock: [117]
++lock translations.smart_mo_compile::_main_shard: [1932]
++git build_files.utils.checkout_locale::get_manual_git_root: [48]
++git build_files.utils.checkout_locale::parse_arguments: [22]
++git build_files.utils.checkout_locale::run_git: [44]
++git build_files.utils.checkout_locale::sparse_checkout_enabled: [67]
++git build_files.utils.make_update::get_manual_git_root: [53]
++git build_files.utils.make_update::git_update_skip: [60, 64]
++git build_files.utils.make_update::parse_arguments: [42]
++git build_files.utils.make_update::run_git: [49]
++git build_files.utils.make_update::use_upstream_workflow: [99]
++git build_files.utils.make_update::work_tree_update_upstream_workflow: [110, 116, 119]
++git build_files.utils.make_utils::git_branch: [88]
++git build_files.utils.make_utils::git_local_branch_exists: [57]
++git build_files.utils.make_utils::git_remote_branch_exists: [63]
++git reduced_manual.fixture::_commit: [411]
++git translations.update_po::main: [259, 260]
++git translations.update_po::run_git: [67]
++== reviewer-pack dependency-graph.py ==
++131 modules
++import records: 1278 (dynamic 10, function 192, top 1072, type-only 3, dynamic with a computed name 1)
++module edges: runtime 454, top-level 358
++top-level SCCs: []
++private cross-module name uses: 25 (21 distinct names)
++    build_files/extensions/search_index_builder.py:67 search.index_builder._strip_tones
++    tools/search/heading_cache.py:209 search.section_map._scan_rst
++    tools/search/index_builder.py:375 translations.smart_mo_compile._read_cache
++    tools/search/index_searcher.py:241 search.index_builder._PRECOMPOSED
++    tools/search/resident_index.py:18 search.index_builder._strip_tones
++    tools/search/resident_index.py:19 search.index_loader._n_workers
++    tools/translations/incremental_compiler.py:83 translations.smart_mo_compile._partial_cache_inputs
++    tools/translations/incremental_compiler.py:92 translations.smart_mo_compile._msgstr_of
++    tools/translations/incremental_compiler.py:95 translations.smart_mo_compile._existing_shard_slugs
++    tools/translations/incremental_compiler.py:216 translations.smart_mo_compile._read_cache
++    tools/translations/incremental_compiler.py:225 translations.smart_mo_compile._index_messages_by_id
++    tools/translations/incremental_compiler.py:305 translations.smart_mo_compile._build_msgid_to_docs
++    tools/translations/incremental_compiler.py:308 translations.smart_mo_compile._is_effective_translation
++    tools/translations/incremental_compiler.py:310 translations.smart_mo_compile._msgid_of
++    tools/translations/incremental_compiler.py:311 translations.smart_mo_compile._msgstr_of
++    tools/translations/incremental_compiler.py:312 translations.smart_mo_compile._msgstr_of
++    tools/translations/incremental_compiler.py:342 translations.smart_mo_compile._shard_target_path
++    tools/translations/incremental_compiler.py:346 translations.smart_mo_compile._build_doc_shard
++    tools/translations/incremental_compiler.py:347 translations.smart_mo_compile._serialize_catalog_to_bytes
++    tools/translations/incremental_compiler.py:349 translations.smart_mo_compile._build_doc_shard
++    tools/translations/incremental_compiler.py:350 translations.smart_mo_compile._serialize_catalog_to_bytes
++    tools/translations/incremental_compiler.py:351 translations.smart_mo_compile._hash_sub_catalog
++    tools/translations/incremental_compiler.py:375 translations.smart_mo_compile._write_shard_if_changed
++    tools/translations/incremental_compiler.py:397 translations.smart_mo_compile._rst_path_for_slug
++    tools/translations/mihr_authoritative.py:318 ext.repeatable_builder._build_context
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/fe364f92b.json b/docs/incremental-compiler-recovery/conductor/cp8-analysis/fe364f92b.json
+new file mode 100644
+index 000000000..49a8aff00
+--- /dev/null
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/fe364f92b.json
+@@ -0,0 +1,164 @@
++{
++ "rev": "fe364f92b",
++ "production": {
++  "files": 131,
++  "lines": 50755,
++  "sloc": 41855,
++  "functions": 1645,
++  "classes": 237
++ },
++ "test": {
++  "fixture_files": 41,
++  "files": 156,
++  "lines": 42125,
++  "sloc": 34833,
++  "classes": 119,
++  "functions": 2554
++ },
++ "other": {
++  "files": 168,
++  "lines": 13937,
++  "sloc": 12483,
++  "functions": 533,
++  "classes": 18
++ },
++ "docs": {
++  "md_files": 311,
++  "md_lines": 46396
++ },
++ "env_switches": 45,
++ "env_shaped_literals": 46,
++ "env_shaped_names": [
++  "BF_AUTOBUILD_PORT",
++  "BF_BUILD_CONFIG",
++  "BF_CHECK_REPEATABLE",
++  "BF_DELAY",
++  "BF_DURABILITY",
++  "BF_DURABILITY_TRACE",
++  "BF_FORCE_REBUILD",
++  "BF_HOST",
++  "BF_JOBS",
++  "BF_LANG",
++  "BF_LANGS",
++  "BF_LIVE",
++  "BF_LIVEHTML_ENVIRONMENT_GIT",
++  "BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE",
++  "BF_LIVEHTML_MIHR",
++  "BF_LIVEHTML_MIHR_ENGLISH",
++  "BF_LIVEHTML_MIHR_PROFILE",
++  "BF_LIVEHTML_PARALLEL_LANGUAGES",
++  "BF_LIVEHTML_SERVING_TRACE",
++  "BF_MANAGED_BUILD",
++  "BF_MIHR_DURABLE_RENDER",
++  "BF_MIHR_GIT_NATIVE_SEED",
++  "BF_NO_TOUCH_RST",
++  "BF_OPEN_BROWSER",
++  "BF_PATH_FOR_PRIVATE_GIT_LIVEHTML",
++  "BF_PORT",
++  "BF_PREWARMED_SPHINX_RENDER",
++  "BF_PRIORITIZE_TRANSLATED_PAGE",
++  "BF_RECONCILE_SHARD_SOURCES",
++  "BF_RENDER_PROOF_DIR",
++  "BF_SHARED_ASSETS",
++  "BF_SHARED_COPY_NEW",
++  "BF_SHARED_LINK_MODE",
++  "BF_SHARED_OVERRIDE_ROOT",
++  "BF_SHARED_ROOT",
++  "BF_SHARED_SUBDIRS",
++  "BF_SPHINX_SOURCE_EVENTS",
++  "BF_SPHINX_TRACKED_DOCUMENTS",
++  "BF_TARGETED_RENDER_RESOURCES",
++  "BF_TEST_MODE",
++  "BF_TRACKED_ASSET_CHECKSUMS",
++  "BF_VERBOSE",
++  "BLENDER_BIN",
++  "BLENDER_MANUAL_SERVING_SOCKET",
++  "GIT_ALLOW_PROTOCOL",
++  "GIT_INDEX_FILE"
++ ],
++ "internal_import_edges": 425,
++ "largest_production": [
++  [
++   9287,
++   "tools/git/sha1_to_rev.py"
++  ],
++  [
++   2165,
++   "tools/translations/smart_mo_compile.py"
++  ],
++  [
++   1822,
++   "tools/serve_docs.py"
++  ],
++  [
++   1678,
++   "tools/livehtml/watcher.py"
++  ],
++  [
++   1611,
++   "tools/common/build_config.py"
++  ],
++  [
++   937,
++   "build_files/extensions/repeatable_extract.py"
++  ],
++  [
++   931,
++   "tools/translations/environment_git.py"
++  ],
++  [
++   910,
++   "tools/translations/compiler_receipt.py"
++  ],
++  [
++   901,
++   "tools/translations/prewarmed_sphinx.py"
++  ],
++  [
++   892,
++   "build_files/extensions/shared_assets.py"
++  ],
++  [
++   827,
++   "tools/check_source/check_spelling_config.py"
++  ],
++  [
++   793,
++   "tools/translations/mihr_multi_render.py"
++  ]
++ ],
++ "most_imported": [
++  [
++   "constants",
++   67
++  ],
++  [
++   "durability",
++   26
++  ],
++  [
++   "build_config",
++   21
++  ],
++  [
++   "prepared_tree",
++   16
++  ],
++  [
++   "process_logging",
++   11
++  ],
++  [
++   "compiler_keys",
++   11
++  ],
++  [
++   "build_commands",
++   11
++  ],
++  [
++   "resource_names",
++   11
++  ]
++ ]
++}
+\ No newline at end of file
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-ab537aa5.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-ab537aa5.md
+index 680dc614f..c287f1296 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-ab537aa5.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-ab537aa5.md
+@@ -1,5 +1,9 @@
+ # CP8: import cycles at ab537aa55 (exact graph, ownership and history)
+ 
++> **Superseded (CP8 M10, 2026-12-20).** This report is the state at ab537aa55 and is kept as history. The graph after
++> C5 and M4 is `report-cycles-fe364f92b.md`: there are no runtime import cycles, and `CYCLE_EDGES` and
++> `ALLOWED_FEEDBACK_EDGES` are both empty.
++
+ Read-only. Source: `git archive ab537aa55` (tools/**, build_files/**, manual/conf.py; 130 modules). Tools: `scratchpad/cp8/depscripts2/` (graph2.py, scc2.py, cycles2.py, layers.py, simulate.py, percycle.py). Every elementary cycle is listed in `scratchpad/cp8/cycles-ab537aa5.txt`. The draft regression test (`scratchpad/cp8/dep-check-draft.py`) reproduces these numbers independently: it passes 10/10 on the ab537aa55 tree in 1.1 s.
+ 
+ ## 1. Headline
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-fe364f92b.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-fe364f92b.md
+new file mode 100644
+index 000000000..408976590
+--- /dev/null
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-cycles-fe364f92b.md
+@@ -0,0 +1,69 @@
++# CP8: import graph and cycles at fe364f92b (after C5 and M4)
++
++Read-only. CP8 M10 (C5z), 2026-12-20. Source: a detached worktree of `0e105b8bc`. Its code is `fe364f92b`, because
++the later commit changes documentation only. There are 131 modules. The tools are the committed generator
++`reviewer-pack/scripts/dependency-graph.py` and `tests/architecture/test_architecture.py` `report()`. Both use the
++walker of the permanent architecture check, so the measurement and the check cannot drift apart. Both ran under
++`run-locked.sh build`. The raw output is `cycles-fe364f92b.txt`.
++
++This report supersedes `report-cycles-ab537aa5.md` as the current graph. That file is kept unchanged as the history of
++how the cycles arose and how each was assigned (C3, C5).
++
++## 1. Headline
++
++| Measure | ab537aa55 (`report-cycles-ab537aa5.md`) | **fe364f92b** |
++|---|---|---|
++| Modules | 130 | 131 |
++| Import records (per imported name) | 1,303: 1,031 top-level, 258 function-level, 10 dynamic, 3 TYPE_CHECKING, 1 computed | 1,278: 1,072 top-level, 192 function-level, 10 dynamic, 3 type-only, 1 computed |
++| Module edges (runtime / top-level only) | 444 / 319 | 454 / 358 |
++| **SCCs, runtime graph** | **2: 21 modules and 4 modules** | **none** |
++| SCCs, top-level graph | none | none |
++| Elementary cycles | 197 + 5 | **0** |
++| Two-module cycles | 6 | 0 |
++| Feedback edges assigned (`ALLOWED_FEEDBACK_EDGES`) | 12 (2 for C3, 10 for C5) | **0** (ceiling 0) |
++| Edges frozen inside cycles (`CYCLE_EDGES`) | 70 (at 810c897f) | **0** (ceiling 0) |
++| Layering exceptions (`LAYER_BASELINE`) | 5 (at 810c897f) | **0** (ceiling 0) |
++| Private cross-module name uses | 42 (C2 notes) | 25 sites, 21 entries, 19 distinct names (`PRIVATE_BASELINE` ceiling 21) |
++| Architecture problems reported by `report()` | — | none |
++
++The function-level import count fell by 66. Every function-level import that used to hold a cycle together is gone,
++because no runtime cycle remains. The rest are lazy imports of heavy or optional dependencies, not hidden cycles
++(architecture principle 4; check a fails on any cycle).
++
++## 2. How the cycles were removed
++
++| Step | Commit (LEDGER) | Effect |
++|---|---|---|
++| C3c/C3d/C3e: single-document MIHR lane retired | `7e705b562` (P118) | feedback edges A1, A2 (`mihr_reconciliation` ↔ `mihr_authoritative`, `mihr_multi_proof`); groups 21 + 4 → 3 + 14 + 4 |
++| C4b/C4h: edit-pin rules to `environment_authority`, pin constants to `compiler_keys` | P120, P124 | C2, C3; the 3-module group becomes 2 modules |
++| C5b: no CLI re-resolution inside resources | `197a202a7` (P132) | the 4-module SCC (`launcher`, `watcher`, `managed_command`, `sphinx_static_assets`): [2, 14, 4] → [2, 14] |
++| C5e-1: `record_page_writes` moved into `document_removals`; the MIHR durable-render constant moved to `mihr_reconciliation` | `7bc5d4d18` (P153) | the 14-module runtime SCC: [2, 14] → [2] |
++| C5e-2: control protocol owned by `common.serving_control` | `11de7ad55` (P160) | C7; `LAYER_BASELINE` 3 → 0 |
++| C5d: pending-state model moved into `compiler_receipt`, receipt fields into `ReceiptField` | `18e50140a` (P165) | the last runtime 2-SCC (`compiler_receipt` ↔ `pending_invalidations`), C1; `CYCLE_EDGES` 0, `ALLOWED_FEEDBACK_EDGES` 0 |
++| M4 (C5c + C5g2) | `ef521cb22` (P169), `fe364f92b` (P173) | no cycle change. The warm-native writer and the background Find are retired, and with them `livehtml.maintenance` |
++
++The intermediate SCC records are kept in `c5/*/scc-after.txt`.
++
++## 3. Private cross-module names
++
++There are 21 entries (19 distinct name strings; the generator labels them "distinct names"). They are the accepted exceptions in `PRIVATE_BASELINE`
++(`tests/architecture/test_architecture.py`, check c):
++
++- 15 entries (14 C5J rows; `_read_cache` is used from two places), `incremental_compiler` → `smart_mo_compile`, and the search reader
++  `search.index_builder` → `smart_mo_compile._read_cache`. These are the C5j exceptions: 3 Group A forwarders,
++  whose retirement after M4-b is deferred as C5J-A, and 11 accepted Group B and C names. Their single list, with
++  owner, consumers, decision and hazards, is `../cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`. It is not repeated
++  here.
++- 6 entries outside C5j (5 names; `_strip_tones` has two consumers): `search.index_builder._strip_tones` (used by `search_index_builder` and
++  `resident_index`), `search.index_builder._PRECOMPOSED`, `search.section_map._scan_rst`,
++  `search.index_loader._n_workers` and `ext.repeatable_builder._build_context` (used by `mihr_authoritative`).
++  Each has its own `PRIVATE_BASELINE` entry, with owner, retirement condition and reason. That catalogue is their
++  record.
++
++## 4. Reproduce
++
++```
++git worktree add --detach <wt> fe364f92b
++python3 -I <wt>/tests/architecture/test_architecture.py <wt>
++python3 -I <wt>/docs/incremental-compiler-recovery/conductor/reviewer-pack/scripts/dependency-graph.py <wt>
++```
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-dependencies.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-dependencies.md
+index 78d9f0aea..ed881b72c 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-dependencies.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-dependencies.md
+@@ -1,5 +1,9 @@
+ # CP8 — Architectural ownership and dependencies (b78a2c8f8)
+ 
++> **Superseded (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. Current graph:
++> `report-cycles-fe364f92b.md`. Current private cross-module exceptions: `../cp8-closure/C5J-PRIVATE-API-EXCEPTIONS.md`
++> (the single list) and `PRIVATE_BASELINE` in `tests/architecture/test_architecture.py`.
++
+ Read-only analysis. Trees extracted with `git archive` into `scratchpad/cp8/dep/{main,base,pre,b78}`; resolver and analysis scripts are in `scratchpad/cp8/depscripts/` (`graph.py`, `analyze.py`, `private.py`). sha1_to_rev.py is excluded (generated data).
+ 
+ ## 1. Counting method
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-duplicates.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-duplicates.md
+index b4abf8288..d98bd0014 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-duplicates.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-duplicates.md
+@@ -1,5 +1,8 @@
+ # CP8: duplicate implementations and shared infrastructure (b78a2c8f8, read only)
+ 
++> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
++> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5.
++
+ Scope: production code (build_files/**, tools/**, manual/conf.py) as the brief defines it. Line figures are current handwritten lines that would be removed or merged. Function sizes were measured with `ast` (end_lineno − lineno + 1). "Net" means after the lines the owner gains.
+ 
+ ## Summary
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-inventory-dead.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-inventory-dead.md
+index d6f4f59fe..babee9253 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-inventory-dead.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-inventory-dead.md
+@@ -1,5 +1,8 @@
+ # CP8 — Production-code inventory and dead/unreachable code (READ-ONLY, b78a2c8f8)
+ 
++> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
++> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5, and the switches are in `report-switches.md` §5.
++
+ ## Method
+ 
+ - **Line counts** are physical lines, as in `metrics-b78a2c8f8.json`. Handwritten production = `build_files/**`, `tools/**`, `manual/conf.py`, `.py`, excluding `tools/git/sha1_to_rev.py`. Totals: merge base a6c2c2b34 17,912 (58 files), origin/main 19,709 (88), 6fa364710 35,819 (131), b78a2c8f8 40,101 (137).
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-oversized.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-oversized.md
+index 53736a694..8aab51152 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-oversized.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-oversized.md
+@@ -1,5 +1,9 @@
+ # CP8 — Oversized modules and unnecessary complexity (READ-ONLY analysis at b78a2c8f8)
+ 
++> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The state after C1 to
++> M4 is in `../CODE-CONSOLIDATION-REPORT.md` §5. The remaining module splits (C5f, C5g) are deferred
++> (`../DEFERRED-MAINTENANCE.md`).
++
+ Scope: ten modules, 11,613 physical lines in total. Function lengths and nesting depths were measured with an AST walk (`/private/tmp/claude-501/s/796286061145/scratchpad/cp8/fnlist.py`). Line counts are physical lines, as in `metrics-b78a2c8f8.json`.
+ 
+ | Module | b78a2c8f8 | 6fa364710 | merge base a6c2c2b34 | origin/main | Verdict |
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md
+index 7e3ffeddb..6f52622cd 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md
+@@ -1,5 +1,10 @@
+ # CP8 — Configuration and feature-switch inventory (b78a2c8f8, read only)
+ 
++> **Superseded in part (CP8 M10, 2026-12-20).** Sections 1 to 4 are the analysis at b78a2c8f8 and are kept as
++> history. The current inventory, after M4 (code `fe364f92b`), is section 5. This file is also the switch inventory
++> that check g reads (`SWITCH_INVENTORY` in `tests/architecture/test_architecture.py`): a name on a
++> "Retired switches" line must not be read by production again.
++
+ Method: every name in `env_shaped_names` of `metrics-b78a2c8f8.json` (61) was traced to its constant, then every use of that constant (script `/private/tmp/claude-501/s/796286061145/scratchpad/cp8/sw_grep.py`, raw output `/private/tmp/claude-501/s/796286061145/scratchpad/cp8/sw_usage.txt`). Setters were searched in Makefile, make.bat, nmake_locale.sh, tools/, tests/ (incl. tests/conductor/*.py|*.sh) and docs/incremental-compiler-recovery/conductor/reviewer-pack/scripts. Main (ecb18838a) comparison by `git grep`.
+ 
+ ## 1. Summary
+@@ -208,3 +213,63 @@ readings.
+ | Tests to migrate/retire | — | ~1,450 lines of single-document MIHR tests to migrate (F5); 111 lines of legacy tests retired (F4) |
+ 
+ Order: F1, F3, F8 (trivial, HIGH) → F2 → F6 → F7 (needs the conductor's call on qualification) → F5 (with migrated tests and a soak run) → F9. F4 with the dead-code agent.
++
++## 5. Post-M4 inventory (code `fe364f92b`, CP8 M10, 2026-12-20)
++
++Added by the M10 docs reconciliation. Sections 1 to 4 above stay as written. Where they call a switch "keep",
++"temporary" or "left for C5", this section gives the state now.
++
++**Retired in C1 but never listed (M4B-DOC).** C1 (`87d80f89d`) removed `BF_STAGE7_SECTION_DIRTY` (F1) and
++`BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT` (F3). Neither has a setter, and no production code reads either one
++(`git grep` at `fe364f92b`). They were not on a "Retired switches" line, so check g still treated them as
++documented switches. The next line retires them:
++
++Retired switches (production must not read them): BF_STAGE7_SECTION_DIRTY, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT
++
++### 5.1 Supported modes
++
++| Mode | Selected by | Rendering | Find | Serving |
++|---|---|---|---|---|
++| Static / offline | no live command; managed one-shot with `BF_MANAGED_BUILD=1`, or the unmanaged build | native Sphinx | native search in `serve_docs` (`search.index_searcher.run_parallel_search` over the published index) | static files |
++| LiveHTML without MIHR | `BF_MANAGED_BUILD=1`, live command, `BF_LIVEHTML_MIHR` unset | native Sphinx | native search index, published in the foreground batch under the render lock and queried by `run_parallel_search` | unsynchronized (no serving socket) |
++| LiveHTML with MIHR (opt-in) | `BF_MANAGED_BUILD=1` and `BF_LIVEHTML_MIHR=1` | MIHR with warm renderers; native Sphinx as fallback | synchronized Find, live DOM updates | synchronized |
++
++`common.build_config.ManagedBuildOptions{managed, mihr}` resolves the mode once (M4-a), and its `validate`
++holds the configuration refusals. Code that runs in the child processes still reads `BF_LIVEHTML_MIHR` directly,
++in `compiler_receipt`, `incremental_compiler` and `prewarmed_sphinx` (deferred item M4-F9). Incremental compiler
++recovery is part of MIHR. Only the MIHR lane opens a serving socket (`livehtml.watcher.run_live`), so
++synchronized serving, and with it the per-document fallback, exists only in that lane.
++
++The per-document native fallback (owner decision 3) is always on wherever a serving endpoint exists
++(`mihr_multi_render.partition_possible`). Its switch `BF_LIVEHTML_MIHR_PARTITION` is retired (M4-a, P169).
++Where partition is structurally impossible, which is the singleton early page or no serving process, the
++whole generation goes native.
++
++### 5.2 Switch inventory now
++
++| Group | # | Names |
++|---|---|---|
++| Upstream (on main) | 20 + 1 | BF_LANG, BF_LANGS, BF_BUILD_CONFIG, BF_CHECK_REPEATABLE, BF_LIVE, BF_JOBS, BF_VERBOSE, BF_PORT, BF_HOST, BF_AUTOBUILD_PORT, BF_DELAY, BF_OPEN_BROWSER, BF_FORCE_REBUILD, BF_NO_TOUCH_RST, BF_SHARED_{ASSETS,SUBDIRS,LINK_MODE,COPY_NEW,ROOT,OVERRIDE_ROOT}; BLENDER_BIN |
++| Required user configuration | 7 | BF_MANAGED_BUILD, BF_LIVEHTML_MIHR, BF_LIVEHTML_ENVIRONMENT_GIT, BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE, BF_PATH_FOR_PRIVATE_GIT_LIVEHTML, BF_DURABILITY, BF_TEST_MODE |
++| Compatibility control (off by default) | 1 | BF_LIVEHTML_PARALLEL_LANGUAGES |
++| Opt-in until qualified | 1 | BF_LIVEHTML_MIHR_ENGLISH (English RST adapter) |
++| Diagnostic | 3 | BF_DURABILITY_TRACE, BF_LIVEHTML_SERVING_TRACE, BF_LIVEHTML_MIHR_PROFILE |
++| Internal parent-to-child protocol (not user input) | 11 | BLENDER_MANUAL_SERVING_SOCKET, BF_SPHINX_SOURCE_EVENTS, BF_SPHINX_TRACKED_DOCUMENTS, BF_RECONCILE_SHARD_SOURCES, BF_TARGETED_RENDER_RESOURCES, BF_TRACKED_ASSET_CHECKSUMS, BF_RENDER_PROOF_DIR, BF_PRIORITIZE_TRANSLATED_PAGE, BF_PREWARMED_SPHINX_RENDER, BF_MIHR_DURABLE_RENDER, BF_MIHR_GIT_NATIVE_SEED |
++
++Of the 38 switches the branch added, 23 remain. User-visible branch switches went from 26 to 12, one below the
++plan of 13 in section 4, because `BF_LIVEHTML_MIHR_MARKERS` was retired, not kept as a compatibility control.
++
++Retired, with the increment that retired each:
++
++| Switch | Increment | Reference |
++|---|---|---|
++| BF_STAGE7_SECTION_DIRTY, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT | C1 `87d80f89d`; listed as retired by M10 | F1, F3 |
++| BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC} | C3e | F5 |
++| BF_LIVEHTML_MIHR_MARKERS | C3f `7e5fcab7f` (P136) | F7 |
++| BF_SHARED_STAGE{5D,6}, BF_LIVEHTML_MIHR_PARTITION | M4-a `ef521cb22` (P169) | F2, F6 |
++| BF_LIVEHTML_MIHR_{SYNC_FIND,DOM}, BF_LIVEHTML_{FAST,BACKGROUND_SEARCH,INCREMENTAL_RECOVERY} | M4-b `fe364f92b` (P173) | F5, F8 |
++
++The F8 tag duplication (`shared_stage5d`/`shared_stage6`) is resolved: the render tags are defined once in
++`translations.sphinx_ui` (C1). The two historical extension names `shared_stage5d_guard_preview` and
++`shared_stage6_document_preview` still exist as shims for pickled environments (`manual/conf.py:715`,
++`mihr_authoritative.py:33-34`). F9 is partly done: `ManagedBuildOptions` resolves the mode, and the rest is M4-F9.
+diff --git a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-tests-diagnostics.md b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-tests-diagnostics.md
+index ebef3a27c..f04b027fa 100644
+--- a/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-tests-diagnostics.md
++++ b/docs/incremental-compiler-recovery/conductor/cp8-analysis/report-tests-diagnostics.md
+@@ -1,5 +1,8 @@
+ # CP8 — test and diagnostic-code organisation (read-only analysis at b78a2c8f8)
+ 
++> **Superseded in part (CP8 M10, 2026-12-20).** This is the analysis at b78a2c8f8, kept as history. The remaining test and
++> diagnostic consolidation (C6) is deferred (`../DEFERRED-MAINTENANCE.md`).
++
+ Method: `git ls-files`, `wc -l` (physical lines, the same counting as `measure/code_metrics.py`), `pytest --collect-only -q -p no:cacheprovider` (1,005 items collected, no tests run), grep over tests, tools, build_files, Makefile, `*.sh`, reviewer-pack scripts, and the docs. No suite run: slow-test data comes from the last `--durations` run on record (`scratchpad/baseline.txt`, 16 Dec, 566 tests) plus the CP8 step-1 log (`scratchpad/step1-suite.log`: 952 passed, 2 skipped, 150.7 s).
+ 
+ ## 1. Inventory of `tests/**`
+diff --git a/docs/incremental-compiler-recovery/native-acceptance.md b/docs/incremental-compiler-recovery/native-acceptance.md
+index bbd835aa4..4f5826010 100644
+--- a/docs/incremental-compiler-recovery/native-acceptance.md
++++ b/docs/incremental-compiler-recovery/native-acceptance.md
+@@ -58,6 +58,10 @@ The accumulated suite passed 483 tests and 30 subtests on the final checkpoint i
+ 
+ `dfe0f26dc` is committed on `codex/mihr-durable`. Its format patch reproduced the exact committed tree, and reversing the patch reproduced the baseline tree. To return to full persistence in an isolated preview, clear `BF_LIVEHTML_INCREMENTAL_RECOVERY` on the next watcher start and keep its current receipt and build root. The conventional compiler can reconcile from the authoritative PO. The source checkpoint can also be reversed with `git revert dfe0f26dc` on the development branch.
+ 
++> **Superseded (CP8 M4-b, `fe364f92b`, 2026-12-20; noted by M10).** Clearing `BF_LIVEHTML_INCREMENTAL_RECOVERY`
++> no longer changes anything, because the switch is retired and ignored. Recovery is part of `BF_LIVEHTML_MIHR=1`,
++> so unsetting `BF_LIVEHTML_MIHR` is now the way to leave that lane. See `conductor/cp8-analysis/report-switches.md` §5.
++
+ The production Vietnamese PO and the locally edited defaults RST matched their expected checksums. The main checkout and production services kept their existing state.
+ 
+ [Reversible patch](https://github.com/hoangduytran/blender-manual/commit/dfe0f26dc16e74f7a5fe27290faeb197b5c11df4.patch) · [Patch verification](measurements.md#verification-summary).
+diff --git a/tools/INCREMENTAL_MANUAL.md b/tools/INCREMENTAL_MANUAL.md
+index 8df016026..b518665f1 100644
+--- a/tools/INCREMENTAL_MANUAL.md
++++ b/tools/INCREMENTAL_MANUAL.md
+@@ -70,6 +70,28 @@ producer for one-shot and live commands; it is the only switch that selects it
+ and are ignored). Live mode requires
+ `BF_NO_TOUCH_RST=1`, which is the default.
+ 
++### Modes
++
++Three modes are supported:
++
++| Mode | How to select it | Pages | Find |
++| --- | --- | --- | --- |
++| Static or offline | `build`, managed (`BF_MANAGED_BUILD=1`) or the regular launcher | native Sphinx | native search over the published index |
++| LiveHTML | `livehtml` or `liveall` with `BF_MANAGED_BUILD=1` | native Sphinx render of each change | native search, published with each render batch |
++| LiveHTML with MIHR (opt-in) | the same, plus `BF_LIVEHTML_MIHR=1` | in-place updates by warm renderers, with native Sphinx as fallback | synchronized with the pages, plus live DOM updates in the browser |
++
++`BF_LIVEHTML_MIHR=1` turns on the whole MIHR lane: the warm renderers,
++synchronized Find, live DOM updates and incremental compiler recovery. Each
++of these had its own switch, and CP8 retired them all. If MIHR refuses some
++pages of a save, only those pages and the pages that depend on them are
++rendered natively, and the rest still go through MIHR. This per-document
++fallback is always on wherever a serving endpoint exists; on the singleton early page the whole generation renders
++natively. To turn in-place updates off, unset
++`BF_LIVEHTML_MIHR`. Private environment Git (`BF_LIVEHTML_ENVIRONMENT_GIT`)
++stays opt-in, and its authoritative form requires MIHR. The switch inventory
++and the list of retired switches are in
++`docs/incremental-compiler-recovery/conductor/cp8-analysis/report-switches.md`.
++
+ For a staged rollout, build into a new sibling output such as `build-managed`
+ and keep the regular `build` intact. Use the same explicit root for `stop`.
+ To return to the previous workflow, stop the managed watcher and use the

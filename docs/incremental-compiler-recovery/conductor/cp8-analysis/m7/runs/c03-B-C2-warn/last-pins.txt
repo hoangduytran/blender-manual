@@ -1,0 +1,2 @@
+--pin vi=3bb1c67236255ea88c4688bbee2da05bfcff83f5
+--pin fr=c1ae98f3788d2113527d171a9dbd6833e73da4c5

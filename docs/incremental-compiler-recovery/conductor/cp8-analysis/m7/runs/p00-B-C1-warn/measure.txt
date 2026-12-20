@@ -1,0 +1,5 @@
+mode=measure limit=2.5
+command: zsh /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/row.zsh soak /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/rm-warn /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/runs/p00-B-C1-warn /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/wt-warn/tests/conductor/soak.py /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/rm-warn /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-CONDUCTOR-CP2-TRACE.kWqy1v/bench /private/tmp/claude-501/s/796286061145/scratchpad/cp8/m7/runs/p00-B-C1-warn --build-root build/tests --locale-dir tests/locale --idle 3 --pause 1 --rounds 20 --page addons/rigify/bone_positioning --per-page 1 --workloads /Volumes/1TB_BK/hoangduytran/Downloads/BLENDER-REDUCED-MANUAL-EVIDENCE/workloads-bone_positioning-baseline.json
+16:49  up 8 days,  6:16, 7 users, load averages: 2.48 2.44 2.47
+exit 0
+16:52  up 8 days,  6:20, 7 users, load averages: 2.56 2.39 2.43

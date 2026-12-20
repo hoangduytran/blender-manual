@@ -64,3 +64,6 @@ Each entry gives its source and why it is safe to defer.
 | M4B-NB5 | M4-b review | `soak.py` `Soak.stop()` should record the watcher's exit status | Harness |
 | M4B-N3 | M4-b author | `write_index` could use `durability.replace_file` | Reassess |
 | M4B-DOC | M4-b author | STAGE7 and GIT_COMPACT are still listed as "documented" switches | M10 docs reconciliation. **Resolved by M10:** both are on a "Retired switches" line in `cp8-analysis/report-switches.md` §5. No production code reads either one, and check g now refuses them. |
+| M10-D1 | M10 review | The `tools/launcher.py:549` docstring says `BF_BUILD_ROOT`; the code reads `BUILDDIR` (`constants.py:156`) | Code change; lane |
+| M10-D2 | M10 review | The `> 40` documented-switch assertion (`test_architecture.py:1754`) has a margin of 2 after M10; pin the expected set instead | Test lane |
+| R103-1-G | Conductor build-lock self-deadlock (19:43–20:21 UTC; auditor R103-1, -3, -4, -5) | Re-entry guard in scratch `lock.zsh` (sha256 68bf34be…). The holder exports `CP8_LOCK_HELD`. A nested acquire exits 97 at once, but only when the marker's pid is alive and is the recorded owner; a stale or foreign marker is reported and dropped. Release unsets the marker. `test-reentry.zsh` covers 5 cases. The mirror is `tests/project_files/cp8-lock/` | DONE; pending independent review |
