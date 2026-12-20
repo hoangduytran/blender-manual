@@ -138,42 +138,62 @@ class IncrementalCompilerTests(unittest.TestCase):
         self.assertEqual(self.receipt()[pending.FIELD], previous)
         self.assertNotIn(receipts.CACHE_DEFERRED, self.receipt())
         self.assertEqual(base.fingerprint(self.mo('y')), untouched)
-        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.old_source)
+        self.assertFalse(self.legacy_copy(self.cfg).exists())
 
-    def test_private_git_keeps_no_full_catalogue_copy(self):
-        """With private Git the repository holds the catalogue: no copy is written, a stale one is retired."""
-        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.old_source)  # Git-off baseline
+    def legacy_copy(self, cfg):
+        """The full catalogue copy builds before CP8 C5 L4 kept beside the cache."""
+        return cfg.cache_dir / f'{cfg.language}{compiler.LEGACY_PO_SNAPSHOT_SUFFIX}'
+
+    def plant_legacy_copy(self, cfg):
+        copy = self.legacy_copy(cfg)
+        copy.write_bytes(self.po.read_bytes())
+        return copy
+
+    def test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired(self):
+        """CP8 C5 L4: with or without private Git, no copy is written, and one an earlier build left is removed."""
+        self.assertFalse(self.legacy_copy(self.cfg).exists())    # the setUp's conventional compile wrote none
+        copy = self.plant_legacy_copy(self.cfg)
+        self.assertTrue(self.fast.prime())                       # a LiveHTML session start retires it
+        self.assertFalse(copy.exists())
+        self.change('Generation without Git')
+        compiled = self.fast.compile()
+        ticket = pending.ticket(self.cfg)
+        self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
+        self.assertTrue(compiled.persist())
+        self.assertFalse(copy.exists())
+        self.assertNotEqual(self.cfg.cache_path.read_bytes(), self.old_cache)  # the derived cache is still written
+        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation without Git')
+        # A conventional compile retires one too, at its first run under the language lock.
+        self.plant_legacy_copy(self.cfg)
+        self.change('Conventional generation without Git')
+        self.compile()
+        self.assertFalse(copy.exists())
+        # Private Git: the same.
         config = base.MultiLanguageBuildConfig.from_inputs(self.root, languages=['vi'], build_root='build',
                                                            no_intersphinx=True, live=True, environment_git=True)
         cfg = compiler.ShardRunConfig.from_build_config(config, 'vi')
-        self.assertTrue(cfg.catalogue_in_git and not self.cfg.catalogue_in_git)
-        # No private repository exists here at all (Git unavailable or set
-        # aside after damage): the compiler never reads one.
-        self.assertFalse(any(self.root.rglob('*.git')))
+        self.assertFalse(hasattr(cfg, 'catalogue_in_git') or hasattr(cfg, 'snapshot_path'))
+        self.assertFalse(any(self.root.rglob('*.git')))           # the compiler never reads a repository
+        self.plant_legacy_copy(cfg)
         fast = IncrementalCompiler(cfg)
         self.assertTrue(fast.prime())
+        self.assertFalse(copy.exists())
         self.change('Generation in Git')
         compiled = fast.compile()
         ticket = pending.ticket(cfg)
         self.assertTrue(pending.acknowledge(cfg, ticket, ticket.documents, success=True))
         self.assertTrue(compiled.persist())
-        self.assertFalse(cfg.snapshot_path.exists())
-        self.assertNotEqual(cfg.cache_path.read_bytes(), self.old_cache)  # the derived cache is still written
+        self.assertFalse(copy.exists())
         self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation in Git')
-        # The conventional compile writes none either.
-        self.change('Conventional generation in Git')
-        with patch('sys.stdout'):
-            self.assertEqual(compiler._main_shard(cfg), 0)
-        self.assertFalse(cfg.snapshot_path.exists())
-        # Without private Git the copy is the baseline again. Disabling Git
-        # after the copy was retired loses nothing: the compiler's baseline is
-        # its receipt and cache, the changed document's shard is rewritten
-        # (Sphinx outdates a page by its own shard's MO, not by the copy), and
-        # the missing copy is written again.
-        self.change('Generation without Git')
-        self.compile()
-        self.assertEqual(self.translations('x').gettext('Plain text.'), 'Generation without Git')
-        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.po.read_bytes())
+
+    def test_a_linked_legacy_copy_is_left_alone(self):
+        """Negative control: only a regular file is the copy; a link at its name is not followed or removed."""
+        target = self.root / 'not-a-copy'
+        target.write_bytes(b'kept')
+        self.legacy_copy(self.cfg).symlink_to(target)
+        self.assertTrue(self.fast.prime())
+        self.assertTrue(self.legacy_copy(self.cfg).is_symlink())
+        self.assertEqual(target.read_bytes(), b'kept')
 
     def test_grouped_noncontiguous_save_and_restore_publish_one_shard(self):
         baseline = self.mo_state()
@@ -588,7 +608,6 @@ os._exit(75)
 
     def test_compact_recovery_keeps_projection_and_restarts_after_multiple_saves(self):
         self.enable_recovery()
-        snapshot = base.fingerprint(self.cfg.snapshot_path)
         projection = base.fingerprint(self.cfg.cache_path)
         self.change('Generation B')
         earlier = self.fast.compile()
@@ -599,7 +618,7 @@ os._exit(75)
         latest = self.fast.compile()
         self.assertTrue(latest.compact and latest.persist())
         self.assertFalse(earlier.persist())
-        self.assertEqual(base.fingerprint(self.cfg.snapshot_path), snapshot)
+        self.assertFalse(self.legacy_copy(self.cfg).exists())
         self.assertEqual(base.fingerprint(self.cfg.cache_path), projection)
         self.assertEqual(len(self.receipt()[recovery.FIELD]['deltas']), 2)
         ticket = pending.ticket(self.cfg, require_persisted_cache=True)
@@ -616,7 +635,7 @@ os._exit(75)
         self.assertIn('tier 2', self.compile())
         self.assertEqual(self.receipt()[recovery.FIELD], saved_recovery)
         self.assertEqual(base.fingerprint(self.cfg.cache_path), projection)
-        self.assertEqual(base.fingerprint(self.cfg.snapshot_path), snapshot)
+        self.assertFalse(self.legacy_copy(self.cfg).exists())
         self.assertEqual(pending.ticket(self.cfg), ticket)
         self.assertTrue(pending.acknowledge(self.cfg, ticket, ticket.documents, success=True))
         self.assertEqual(pending.ticket(self.cfg).documents, ())

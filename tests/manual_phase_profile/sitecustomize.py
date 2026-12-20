@@ -38,7 +38,7 @@ _BOUNDARIES = {
     'semantic_digest': ('/tools/common/semantic_identity.py', 'semantic_digest'),
     'entries_from_catalog': ('/tools/search/po_parser.py', 'search_projection'),
     '_write_or_delete_doc_shard': ('/tools/translations/smart_mo_compile.py', 'mo_publication'),
-    '_publish_po_snapshot': ('/tools/translations/smart_mo_compile.py', 'po_snapshot_publication'),
+    '_touch_rsts_for_changed_shards': ('/tools/translations/smart_mo_compile.py', 'po_shard_touch_diff'),
     'Receipt.before_cache': ('/tools/translations/compiler_receipt.py', 'compiler_cache_projection'),
     'Receipt.finish': ('/tools/translations/compiler_receipt.py', 'compiler_acknowledgement'),
     '_write_cache': ('/tools/translations/smart_mo_compile.py', 'compiler_cache_publication'),

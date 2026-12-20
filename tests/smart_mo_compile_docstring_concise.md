@@ -124,9 +124,9 @@ safely rebuilds the full shard set.
 Each language has a lock file. A second run waits while the first run holds the
 lock.
 
-Changed shards, snapshots, and cache data are first written to temporary files.
+Changed shards and cache data are first written to temporary files.
 `os.replace()` then moves them to their final paths. The cache is written after
-the shards and snapshot.
+the shards.
 
 ## How files are organized for many languages
 
@@ -166,7 +166,6 @@ When a language is built, the same code is used in every generated area:
 ```text
 locale/fr/LC_MESSAGES/blender_manual.po              source translation
 build/.translation_cache/fr.pkl                      cache
-build/.translation_cache/fr.po.snapshot              previous PO snapshot
 build/.translation_cache/fr.lock                     per-language lock
 build/.i18n_shards/locale/fr/LC_MESSAGES/<page>.mo   page shards
 build/.doctrees/fr/                                   Sphinx reading state
@@ -178,10 +177,10 @@ A larger setup stays flat and predictable:
 ```text
 build/
 ├── .translation_cache/
-│   ├── de.pkl, de.po.snapshot, de.lock
-│   ├── ja.pkl, ja.po.snapshot, ja.lock
-│   ├── vi.pkl, vi.po.snapshot, vi.lock
-│   └── ar.pkl, ar.po.snapshot, ar.lock      # only if Arabic is installed
+│   ├── de.pkl, de.lock
+│   ├── ja.pkl, ja.lock
+│   ├── vi.pkl, vi.lock
+│   └── ar.pkl, ar.lock                  # only if Arabic is installed
 ├── .i18n_shards/locale/
 │   ├── de/LC_MESSAGES/<page>.mo
 │   ├── ja/LC_MESSAGES/<page>.mo
@@ -218,7 +217,6 @@ shared cache file larger.
 
 ```text
 <cache-dir>/vi.pkl          saved hashes and page indexes
-<cache-dir>/vi.po.snapshot  copy used to find translation changes
 <cache-dir>/vi.lock         stops two Vietnamese runs writing together
 <shard-root>/vi/LC_MESSAGES/<page-name>.mo
 ```

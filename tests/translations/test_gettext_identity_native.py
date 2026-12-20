@@ -23,7 +23,7 @@ from common.semantic_identity import message_key, snapshot_contexts
 from translations import smart_mo_compile as compiler
 from search.po_parser import read_po_file
 from search.index_builder import build_records, deduplicate_by_msgid
-from sphinx_intl.catalog import dump_po, load_po
+from sphinx_intl.catalog import dump_po
 
 
 def fingerprint(path):
@@ -102,7 +102,7 @@ class NativeIdentityTests(unittest.TestCase):
         self.assertEqual(y.npgettext('Count','item','items',1),'one-item')
         self.assertEqual(y.npgettext('Count','item','items',2),'many-items')
 
-    def test_full_compile_maps_and_snapshot(self):
+    def test_full_compile_maps(self):
         self.compile(); self.assert_contexts()
         cache=compiler._read_cache(self.cfg.cache_path)
         self.assertEqual(cache[compiler.CacheKey.VERSION],4)
@@ -111,9 +111,7 @@ class NativeIdentityTests(unittest.TestCase):
         self.assertEqual(cache[compiler.CacheKey.MSGID_TO_DOCS][message_key('Add','Strip')],{'y'})
         self.assertIn(key,cache[compiler.CacheKey.DOC_TO_MSGIDS]['x'])
         self.assertNotIn(key,cache[compiler.CacheKey.DOC_TO_MSGIDS]['y'])
-        old=load_po(str(self.cfg.snapshot_path))
-        self.assertEqual(compiler._msgid_to_translation(old),compiler._msgid_to_translation(self.catalog))
-        self.assertEqual(old.get('Add',context='').string,'empty-context')
+        self.assertEqual(cache[compiler.CacheKey.OLD_MAP][message_key('Add','')],'empty-context')
         state=self.mo_state()
         self.assertIn('tier 1',self.compile())
         self.assertEqual(state,self.mo_state())
@@ -123,7 +121,6 @@ class NativeIdentityTests(unittest.TestCase):
         self.catalog.get('Add',context='Brush').string='brush-updated'
         self.write(); log=self.compile()
         self.assertIn('partial',log)
-        self.assertEqual(self.cfg.snapshot_path.read_bytes(), self.po.read_bytes())
         after=self.mo_state()
         self.assertEqual({n for n in before if before[n]!=after[n]},{'x.mo','z.mo'})
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'brush-updated')
@@ -141,9 +138,10 @@ class NativeIdentityTests(unittest.TestCase):
 
     def test_fuzzy_removal_and_reference_move(self):
         self.compile()
-        original=load_po(str(self.cfg.snapshot_path))
+        original=compiler._read_cache(self.cfg.cache_path)[compiler.CacheKey.OLD_MAP]
         self.catalog.get('Add',context='Brush').flags.add('fuzzy')
-        self.assertIn(message_key('Add','Brush'),compiler._changed_msgids_vs_snapshot(self.catalog,original))
+        current={k:compiler._msgstr_of(m) for k,m in compiler._index_messages_by_id(self.catalog).items()}
+        self.assertIn(message_key('Add','Brush'),compiler._changed_msgids_from_maps(current,original))
         self.write(); self.compile()
         self.assertEqual(self.translations('x').pgettext('Brush','Add'),'Add')
         self.assertEqual(self.translations('z').pgettext('Brush','Add'),'Add')

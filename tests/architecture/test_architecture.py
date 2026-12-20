@@ -222,7 +222,7 @@ PRIVATE_BASELINE = {
 DURABILITY_OWNER = 'common.durability'
 # Calls that make a rename durable by syncing its directory (``fsync_path`` only with ``directory=True``;
 # ``replace_file`` unless given ``durable=False`` or ``sync_parent=False``).
-DIRECTORY_SYNCS = {'sync_directory', 'durable_json', '_write_po_snapshot', 'atomic_json', 'write_po_atomic'}
+DIRECTORY_SYNCS = {'sync_directory', 'durable_json', 'atomic_json', 'write_po_atomic'}
 # Keywords of ``replace_file`` that, given as ``False``, leave the rename unsynced (a rename to catalogue).
 _UNSYNCED_REPLACE_KEYWORDS = {'durable', 'sync_parent'}
 SYNCS_DIRECTORY, NOT_SYNCED_HERE = 'syncs its directory', 'directory not synced here'
@@ -356,6 +356,8 @@ _NO_PIN_DELETION = ('CP8 C5 L1: the count-based pin deletion (EnvironmentGit.ret
                     'startup maintenance keeps every pin and packs refs')
 _SERVER_PILLS = 'CP8 C4p-3 (4f1512040): the server-side reading-hint mechanisms; the browser draws the pills'
 _PARAGRAPH_TABLE = 'CP8 C3f (owner 01:23): the paragraph table; markers are the only MIHR element locator'
+_PO_SNAPSHOT_RETIRED = ('CP8 C5 L4: the <lang>.po.snapshot catalogue copy and its writers, reader and fields; '
+                        'retire_po_snapshot only removes copies an earlier build left')
 RETIRED_SYMBOLS = {
     'gains_reading_hint': Entry(_MIHR, _RETIRED, _SERVER_PILLS + ' (the MIHR reading-hint gate)'),
     r'PILL_(?:\w+_)?CSS_CLASS': Entry('common.constants', _RETIRED, _SERVER_PILLS + ' (server pill class names, '
@@ -380,6 +382,13 @@ RETIRED_SYMBOLS = {
         'resources.sphinx_static_assets', _RETIRED,
         'CP8 C5b: re-parsed the launcher command line inside resources (cycle edge C10); callers pass the '
         'configuration they resolved, derived for the scratch root by MultiLanguageBuildConfig.derive'),
+    # CP8 C5 L4 (owner 2026-12-20 02:03 §3; review of L4, S2): the full catalogue copy <lang>.po.snapshot is
+    # retired; the touch fallback reads the shards on disk.
+    **{name: Entry(T + 'smart_mo_compile', _RETIRED, _PO_SNAPSHOT_RETIRED) for name in (
+        '_write_po_snapshot', '_publish_po_snapshot', '_touch_rsts_for_snapshot_diff', '_changed_msgids_vs_snapshot',
+        '_msgid_to_translation', 'catalogue_in_git')},
+    # Generic: retired as the translation record's field only (MultiLanguageBuildConfig.snapshot_path is live).
+    'common.build_config::SNAPSHOT_PATH': Entry('common.build_config', _RETIRED, _PO_SNAPSHOT_RETIRED),
     # CP8 C5 L1 (RET-1, owner 2026-12-19 23:25 and 2026-12-20 02:03): pin refs are never deleted by count.
     **{name: Entry(T + 'environment_git', _RETIRED, _NO_PIN_DELETION)
        for name in ('_retire_pins', 'RETAINED_PINS', 'PINS_DROPPED')},
@@ -414,7 +423,7 @@ def _retired_by_module(symbols: Collection[str]) -> dict[str, list[re.Pattern]]:
 _RETIRED_IN_MODULE = _retired_by_module(RETIRED_SYMBOLS)
 # A floor, not a ceiling (auditor R37-1): retired symbols only accumulate. Shrinking RETIRED_SYMBOLS means
 # allowing a retired name back, which needs the owner's approval (raise the floor when an entry is added).
-RETIRED_SYMBOLS_FLOOR = 28
+RETIRED_SYMBOLS_FLOOR = 35
 
 # The size of each collection: lower it when an entry goes; raising it needs a reason in the same change.
 CEILINGS = {

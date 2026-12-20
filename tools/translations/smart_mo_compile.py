@@ -182,18 +182,16 @@ The implementation addresses the legacy problems as follows.
    Sphinx and the extension supplies per-shard invalidation. The watched source
    directory includes those RST files, so changing an RST mtime is itself an
    additional watcher event. One-shot recipes do not pass ``--no-touch-rst``;
-   their fallback touches only RSTs selected by changed msgids or document
-   shard hashes. A normalized PO snapshot and cached document hashes provide
-   the baselines for that fallback.
+   their fallback touches only RSTs selected by document shard hashes: the
+   cached ones, or, when the cache cannot give them, the shards on disk
+   (the previous compile's output) compared with the new bytes.
 
 7. Publish a consistent per-language state.
 
    A POSIX advisory lock serializes concurrent compiler runs for one language.
    ``common.durability.replace_file()`` uses ``mkstemp`` followed by ``os.replace()`` for
-   MO shards and cache data; ``_write_po_snapshot()`` uses the same temporary
-   file and replace pattern. In both full and partial paths, the calls are
-   ordered as shard updates, legacy-MO removal, snapshot write, then cache
-   write. On a run where ``_read_cache()`` returns ``None``, stale doctree state
+   MO shards and cache data. In both full and partial paths, the calls are
+   ordered as shard updates, legacy-MO removal, then cache write. On a run where ``_read_cache()`` returns ``None``, stale doctree state
    and obsolete sidecars are removed before cache-tier evaluation.
 
 Runtime route for reviewers
@@ -222,9 +220,6 @@ the build directory alongside the Sphinx doctrees::
         Stat fields, raw/semantic/layout hashes, translation baseline,
         msgid/document indexes, and per-document shard hashes.
 
-    <cache_dir>/<lang>.po.snapshot
-        Normalized previous PO used by the RST-touch fallback.
-
     <cache_dir>/<lang>.lock
         Per-language advisory lock file.
 
@@ -233,7 +228,7 @@ the build directory alongside the Sphinx doctrees::
 
 The monolithic PO is the translator input and shard MOs are generated runtime
 output. In both regeneration paths, ``_write_cache()`` is called after shard
-and snapshot writes; its atomic replacement leaves either the previous cache
+writes; its atomic replacement leaves either the previous cache
 bytes or the newly assembled payload, rather than an in-place partial pickle.
 """
 
@@ -275,7 +270,7 @@ if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
 from common.semantic_identity import (  # noqa: E402
     effective_translation, message_key, message_value, mo_context,
-    runtime_metadata, semantic_digest, snapshot_contexts,
+    runtime_metadata, semantic_digest,
 )
 from translations import compiler_receipt as _receipt  # noqa: E402
 from translations import fragment_owners  # noqa: E402
@@ -293,9 +288,8 @@ _CACHE_COMPAT_VERSIONS = {CACHE_VERSION}
 # suffix of an event that names a whole folder of sources.
 _NO_SOURCE_EVENTS = "[]"
 _FOLDER_EVENT_SUFFIX = "/"
-from common.constants import ENV_FLAG_ON, RST_SUFFIX  # noqa: E402
+from common.constants import ENV_FLAG_ON, PO_SUFFIX, RST_SUFFIX  # noqa: E402
 from common import durability  # noqa: E402
-from common.po_catalog import write_po_atomic  # noqa: E402
 from common.build_config import (  # noqa: E402
     BuildConfigError,
     LanguageBuildConfig,
@@ -395,10 +389,6 @@ class ShardRunConfig:
         return self.record.lock_path
 
     @property
-    def snapshot_path(self) -> Path:
-        return self.record.snapshot_path
-
-    @property
     def shard_lc_dir(self) -> Path:
         return self.record.shard_lc_dir
 
@@ -410,18 +400,6 @@ class ShardRunConfig:
     @property
     def no_touch_rst(self) -> bool:
         return self.build.translation.no_touch_rst
-
-    @property
-    def catalogue_in_git(self) -> bool:
-        """The private MIHR repository holds the persisted catalogue; no full copy is kept.
-
-        True for LiveHTML with private Git and ``no_touch_rst`` (owner review of
-        P44): LiveHTML captures the catalogue's exact bytes before each render
-        and commits them as the build's published snapshot, and the only reader
-        of the copy (the RST touch step) is disabled by ``no_touch_rst``.
-        Otherwise the copy at :attr:`snapshot_path` is the baseline.
-        """
-        return self.build.live and self.build.environment_git and self.no_touch_rst
 
     @property
     def verbose(self) -> bool:
@@ -489,21 +467,6 @@ def _hash_shard_layout(current_map, msgid_to_docs) -> str:
     """
     return semantic_digest((msgid, tuple(sorted(msgid_to_docs.get(msgid, ()))))
                            for msgid in current_map)
-
-
-def _msgid_to_translation(catalog) -> dict[str, str]:
-    """Build `{msgid: msgstr}` for effective (non-empty, non-fuzzy) translations.
-
-    Used to diff the previously-compiled .mo against the current .po. Both
-    sides go through this filter so the diff is symmetric -- an entry that
-    is fuzzy in the PO is treated as "missing" on both sides, not as "added".
-    """
-    out: dict[str, str] = {}
-    for message in catalog:
-        if not _is_effective_translation(message):
-            continue
-        out[_msgid_of(message)] = _msgstr_of(message)
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -641,61 +604,39 @@ def _msgid_to_locations(
 
 
 # ---------------------------------------------------------------------------
-# Snapshot-based RST touching.
+# RST touching (touching mode only).
 #
-# Sphinx's per-doc gettext dependency (one doc -> one shard .mo) usually
-# invalidates exactly the affected docs when smart_mo_compile rewrites a
-# shard. In practice that signal can be missed -- e.g. when sphinx-autobuild
-# rebuilds before the shard mtime has propagated through the doctree
-# pickle, or when the build env was populated before the shard tree
-# existed. To make that case self-healing, every tier-4 run also bumps the
-# mtime of every RST referenced by a msgid whose effective translation
-# differs from the previous run's persisted snapshot.
-#
-# The legacy source-touch path keeps its normalized snapshot. Receipt-backed
-# rendering already has the exact saved PO bytes from the raw-hash check.
+# Sphinx's per-doc gettext dependency (one doc -> one shard .mo) and the
+# i18n_shards extension usually invalidate exactly the affected docs when
+# smart_mo_compile rewrites a shard. In practice that signal can be missed,
+# e.g. when sphinx-autobuild rebuilds before the shard mtime has propagated
+# through the doctree pickle. As belt and braces, every tier-4 run also bumps
+# the mtime of every RST whose document shard this run changes (by the cached
+# per-document hashes, or by the shards on disk when the cache cannot say).
+# When the shard tree itself is missing there is nothing to compare: the touch
+# names nothing, and i18n_shards rebuilds the pages, because every recreated
+# shard is newer than Sphinx's last read.
 # ---------------------------------------------------------------------------
 
 
-def _write_po_snapshot(catalog, snapshot_path: Path, *, durable=False) -> None:
-    """Atomically persist `catalog` as a normalised .po reference (``common.po_catalog``).
-
-    Unwrapped lines, as ``msgmerge --no-wrap``: the wide width keeps the
-    text representation stable across runs; babel's default 76-column wrap
-    would produce spurious whole-file diffs.
-    """
-    write_po_atomic(snapshot_path, snapshot_contexts(catalog), durable=durable)
+# A full normalized catalogue copy that builds before CP8 C5 L4 kept beside the
+# cache (``<lang>.po.snapshot``). Nothing writes or reads it any more.
+LEGACY_PO_SNAPSHOT_SUFFIX = f"{PO_SUFFIX}.snapshot"
 
 
 def retire_po_snapshot(config_record: ShardRunConfig) -> None:
-    """Remove a full catalogue copy left by an earlier build without private Git.
+    """Remove the catalogue copy an earlier build left beside the cache (CP8 C5 L4).
 
-    With :attr:`ShardRunConfig.catalogue_in_git` the copy is no longer
-    updated, so a stale one must not survive to be diffed against later.
-    It is derived data (a copy of a catalogue the repository also holds).
+    It was the RST-touch fallback's baseline; the shards on disk are now
+    (:func:`_touch_rsts_for_changed_shards`). Called under the language lock
+    at every compile and when LiveHTML primes its compiler, so a build root
+    loses its copy at its first run with this code.
     """
-    path = config_record.snapshot_path
+    path = config_record.cache_dir / f"{config_record.language}{LEGACY_PO_SNAPSHOT_SUFFIX}"
     if path.is_file() and not path.is_symlink():
-        path.unlink()
+        path.unlink(missing_ok=True)
         durability.sync_directory(path.parent)
 
-
-def _publish_po_snapshot(config_record, catalog, source_bytes: bytes | None) -> None:
-    if config_record.catalogue_in_git:
-        retire_po_snapshot(config_record)
-        return
-    receipt = _receipt.active()
-    durable = receipt is not None and receipt.replacing_recovery
-    if source_bytes is None:
-        _write_po_snapshot(catalog, config_record.snapshot_path, durable=durable)
-    else:
-        durability.replace_file(config_record.snapshot_path, source_bytes, durable=durable)
-
-
-def _changed_msgids_vs_snapshot(current_catalog, snapshot_catalog) -> set[str]:
-    """Compare effective identities in both directions, including removals."""
-    return _changed_msgids_from_maps(
-        _msgid_to_translation(current_catalog), _msgid_to_translation(snapshot_catalog))
 
 def _touch_rst_paths(paths: set[Path]) -> None:
     """Bump mtime on each RST path in `paths`."""
@@ -727,60 +668,6 @@ def _log_rst_touch(
         f"smart_mo_compile: touched {len(paths)} RST file(s) for "
         f"{changed_count} {unit}{missing_hint}{first_hint}"
     )
-
-
-def _touch_rsts_for_snapshot_diff(
-    catalog, config_record: ShardRunConfig,
-) -> int:
-    """Touch RSTs for every msgid that changed vs the snapshot.
-
-    First run (no snapshot yet) is a no-op: there is no baseline to diff
-    against and a mass touch would invalidate every doc for no reason. In
-    every other case the helper prints exactly one line so the make
-    livehtml terminal makes it obvious whether the touch step found work
-    to do and which file it landed on. Returns the count of RST files
-    touched.
-    """
-    if not config_record.snapshot_path.is_file():
-        if not config_record.quiet:
-            print(
-                "smart_mo_compile: no snapshot yet, skipping RST touch "
-                "(snapshot will be created at the end of this run)"
-            )
-        return 0
-    try:
-        snapshot_catalog = load_po(str(config_record.snapshot_path))
-    except Exception as exc:
-        # Corrupt snapshot -- log and skip; the fresh write below heals it.
-        sys.stderr.write(
-            "smart_mo_compile: could not load snapshot "
-            f"{config_record.snapshot_path}: {exc}\n"
-        )
-        return 0
-    changed = _changed_msgids_vs_snapshot(catalog, snapshot_catalog)
-    current_locations = _msgid_to_locations(catalog, config_record)
-    previous_locations = _msgid_to_locations(snapshot_catalog, config_record)
-    effective_keys = set(_msgid_to_translation(catalog)) | set(_msgid_to_translation(snapshot_catalog))
-    changed.update(mid for mid in effective_keys
-                   if current_locations.get(mid, set()) != previous_locations.get(mid, set()))
-    if not changed:
-        if not config_record.quiet:
-            print(
-                "smart_mo_compile: snapshot diff empty "
-                "(no msgstrs changed vs snapshot)"
-            )
-        return 0
-    paths = set()
-    missing = 0
-    for mid in changed:
-        refs = current_locations.get(mid, set()) | previous_locations.get(mid, set())
-        if refs:
-            paths.update(refs)
-        else:
-            missing += 1
-    _touch_rst_paths(paths)
-    _log_rst_touch(paths, len(changed), missing, config_record)
-    return len(paths)
 
 
 # ---------------------------------------------------------------------------
@@ -1154,13 +1041,14 @@ def _unlink_stale_shards(
 
 def _emit_shards(
     shards: dict[str, object], config_record: ShardRunConfig, *, existing_slugs: set[str] | None = None,
-    retained_slugs: frozenset[str] = frozenset(),
+    retained_slugs: frozenset[str] = frozenset(), serialized: dict[str, bytes] | None = None,
 ) -> tuple[int, int, int]:
     """Write/skip every shard and remove stale ones.
 
     Returns `(written, skipped, deleted)`. Byte-identical shards are
     skipped without touching mtime (the rule that makes Sphinx see no
-    invalidation for unchanged docs).
+    invalidation for unchanged docs). *serialized* holds shard bytes a
+    caller already produced (:func:`_touch_rsts_for_changed_shards`).
     """
     config_record.shard_lc_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1170,7 +1058,7 @@ def _emit_shards(
         if slug in retained_slugs:
             continue
         target = _shard_target_path(config_record, slug)
-        new_bytes = _serialize_catalog_to_bytes(sub)
+        new_bytes = serialized[slug] if serialized is not None else _serialize_catalog_to_bytes(sub)
         if _write_shard_if_changed(target, new_bytes):
             written += 1
         else:
@@ -1328,8 +1216,8 @@ def _changed_msgids_from_maps(
 ) -> set[str]:
     """Return added, changed, or removed effective runtime translations.
 
-    `_msgid_to_translation` excludes empty and fuzzy entries, so clearing a
-    msgstr or marking it fuzzy appears here as removal from `current_map`.
+    Both maps hold effective entries only (`_index_messages_by_id`), so clearing
+    a msgstr or marking it fuzzy appears here as removal from `current_map`.
     """
     changed = {
         msgid for msgid, msgstr in current_map.items()
@@ -1493,6 +1381,48 @@ def _touch_rsts_for_doc_hash_diff(
         changed_slugs, config_record, len(changed_slugs),
         unit="changed doc shard(s)",
     )
+
+
+def _touch_rsts_for_changed_shards(
+    shards: dict[str, object], config_record: ShardRunConfig, *, existing_slugs: set[str],
+) -> dict[str, bytes]:
+    """Without cached document hashes: touch the RSTs whose shard on disk this run rewrites or deletes.
+
+    The shards on disk are the previous compile's output, one per document
+    (empty when untranslated), so the documents whose bytes differ are those
+    whose effective translations, plural metadata or message locations
+    changed: what the cached hashes would have named. A shard to be deleted
+    belongs to a removed document; like the hash comparison, it is counted
+    and reported as having no RST. A shard on disk that cannot be read counts
+    as changed, as in :func:`_write_shard_if_changed`, which rewrites it. A
+    document without a shard on disk is not touched: on a first run or for a
+    new document Sphinx reads it anyway; for an existing document whose shard
+    went missing (or a missing shard tree), ``i18n_shards`` rebuilds the page,
+    because the recreated shard is newer than Sphinx's last read.
+    Returns every new shard's bytes, so that :func:`_emit_shards` does not
+    serialize them again. No shard is retained here: retention needs the
+    cached hashes, whose absence is why this runs.
+    """
+    serialized: dict[str, bytes] = {}
+    changed = set(existing_slugs) - set(shards)
+    for slug, sub in shards.items():
+        body = serialized[slug] = _serialize_catalog_to_bytes(sub)
+        try:
+            previous = _shard_target_path(config_record, slug).read_bytes()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            changed.add(slug)   # unreadable: _emit_shards rewrites it (review of L4, S1)
+            continue
+        if previous != body:
+            changed.add(slug)
+    changed.discard(_receipt.ORPHAN)   # read by Sphinx for no document
+    if changed:
+        _touch_rsts_for_doc_slugs(changed, config_record, len(changed), unit="changed doc shard(s)")
+    elif not config_record.quiet:
+        # A diagnostic only: no consumer may parse it. It moves to the logger in logging L5 (auditor L4-1).
+        print("smart_mo_compile: shard diff empty (no shard on disk changes)")
+    return serialized
 
 
 @dataclass(frozen=True)
@@ -1720,7 +1650,7 @@ def _build_shard_cache_payload(
     `layout_hash` tracks PO `#:` placement data that affects shard routing;
     the two relationship indexes drive partial shard selection; `doc_hashes`
     records the resulting shard state. Callers collect fresh PO stat fields
-    after writing the snapshot so tier 1 represents the completed run.
+    after writing the shards so tier 1 represents the completed run.
     """
     # Plain-string keys (`.value`): the payload is pickled.
     return {
@@ -1769,7 +1699,7 @@ def _shard_tier4_partial_run(
     config_record: ShardRunConfig, *, catalog, cache: dict | None,
     current_map: dict[str, str], msgid_to_docs, msg_by_id,
     raw_hash: str, semantic_hash: str,
-    layout_hash: str, source_bytes: bytes | None = None,
+    layout_hash: str,
 ) -> bool:
     """Try the cache-guided partial tier-4 path.
 
@@ -1783,7 +1713,7 @@ def _shard_tier4_partial_run(
       2. diff effective translations and resolve changed PO locations;
       3. update copied indexes and touch affected RST files;
       4. write/delete affected doc and orphan shards only;
-      5. commit the new snapshot and cache.
+      5. commit the new cache.
 
     Returning False occurs before shard or cache mutation.
     """
@@ -1863,7 +1793,6 @@ def _shard_tier4_partial_run(
             new_doc_hashes[_receipt.ORPHAN] = result.semantic_hash
 
     _delete_stale_global_mo(config_record.legacy_mo_path)
-    _publish_po_snapshot(config_record, catalog, source_bytes)
 
     po_stat_after = config_record.po_path.stat()
     payload = _build_shard_cache_payload(
@@ -1896,7 +1825,7 @@ def _shard_tier4_run(
     config_record: ShardRunConfig, *, cache: dict | None, catalog,
     current_map: dict[str, str], msgid_to_docs, msg_by_id,
     raw_hash: str, semantic_hash: str,
-    layout_hash: str, source_layout_changed: bool = False, source_bytes: bytes | None = None,
+    layout_hash: str, source_layout_changed: bool = False,
 ) -> int:
     """Tier 4 of the shard path: load PO, split into shards, write/skip/delete.
 
@@ -1904,10 +1833,10 @@ def _shard_tier4_run(
     disk are skipped without touching mtime, so unchanged docs are never
     invalidated. The legacy global .mo (if any) is unlinked.
 
-    The RST-touch step runs BEFORE the snapshot/cache is refreshed. Order
-    matters: calculate changed shards -> touch affected RSTs -> emit shards ->
-    write fresh snapshot -> update cache. If interrupted, the old cache stays
-    stale and the touch is idempotent on the next run.
+    The RST-touch step runs BEFORE the shards and the cache are refreshed.
+    Order matters: calculate changed shards -> touch affected RSTs -> emit
+    shards -> update cache. If interrupted, the old cache stays stale and the
+    touch is idempotent on the next run.
     """
     start = time.monotonic()
 
@@ -1917,7 +1846,7 @@ def _shard_tier4_run(
             config_record, catalog=catalog, cache=cache, msgid_to_docs=msgid_to_docs,
             msg_by_id=msg_by_id,
             current_map=current_map, raw_hash=raw_hash,
-            semantic_hash=semantic_hash, layout_hash=layout_hash, source_bytes=source_bytes)
+            semantic_hash=semantic_hash, layout_hash=layout_hash)
         if patched:
             return 0
 
@@ -1939,6 +1868,7 @@ def _shard_tier4_run(
     planned = (set(shards) | existing_slugs) - retained
     _receipt.prepare(planned, CompilationMode.FULL, raw_hash)
 
+    serialized = None
     if not config_record.no_touch_rst:
         # Sphinx only discovers catalog dependencies from .po files, while our
         # runtime shard tree is generated .mo-only. Touching affected source
@@ -1948,13 +1878,11 @@ def _shard_tier4_run(
             doc_hashes, cache, config_record,
         )
         if touched is None:
-            _touch_rsts_for_snapshot_diff(catalog, config_record)
+            serialized = _touch_rsts_for_changed_shards(shards, config_record, existing_slugs=existing_slugs)
 
-    written, skipped, deleted = _emit_shards(shards, config_record,
-                                            existing_slugs=existing_slugs, retained_slugs=retained)
+    written, skipped, deleted = _emit_shards(shards, config_record, existing_slugs=existing_slugs,
+                                            retained_slugs=retained, serialized=serialized)
     _delete_stale_global_mo(config_record.legacy_mo_path)
-
-    _publish_po_snapshot(config_record, catalog, source_bytes)
 
     po_stat_after = config_record.po_path.stat()
     payload = _build_shard_cache_payload(
@@ -2159,6 +2087,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         cache = None
         if not config_record.quiet:
             print("smart_mo_compile: semantic identity migration; reconciling all shards")
+    retire_po_snapshot(config_record)
     first_shard_run = cache is None
     receipt = _receipt.active()
     has_previous_compilation = bool(receipt and receipt.previous_compilation)
@@ -2179,10 +2108,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         return 0
 
     replacing_recovery = receipt is not None and receipt.replacing_recovery
-    needs_source_bytes = config_record.no_touch_rst or replacing_recovery
-    source_bytes = config_record.po_path.read_bytes() if needs_source_bytes else None
-    raw_hash = (hashlib.sha256(source_bytes).hexdigest() if source_bytes is not None
-                else _sha256_file(config_record.po_path))
+    raw_hash = _sha256_file(config_record.po_path)
     if may_use_cache_tiers and _shard_tier2_hit(config_record, cache, raw_hash):
         assert cache is not None  # narrowed by _shard_tier2_hit
         refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
@@ -2217,8 +2143,6 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         refreshed = _refresh_cache_stats(cache, po_mtime_ns, po_size)
         refreshed[CacheKey.RAW_HASH.value] = raw_hash
         refreshed[CacheKey.LAYOUT_HASH.value] = layout_hash
-        if replacing_recovery:
-            _publish_po_snapshot(config_record, catalog, source_bytes)
         _write_cache(config_record.cache_path, refreshed)
         if not config_record.quiet:
             print("smart_mo_compile: PO unchanged (tier 3: semantic/layout hash, shard)")
@@ -2228,7 +2152,7 @@ def _shard_locked_body_impl(config_record: ShardRunConfig, cache: dict | None) -
         config_record, cache=cache, catalog=catalog,
         current_map=current_map, msgid_to_docs=msgid_to_docs, msg_by_id=msg_by_id, raw_hash=raw_hash,
         semantic_hash=semantic_hash, layout_hash=layout_hash,
-        source_layout_changed=source_layout_changed, source_bytes=source_bytes,
+        source_layout_changed=source_layout_changed,
     )
 
 

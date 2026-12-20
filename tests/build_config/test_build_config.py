@@ -482,7 +482,6 @@ def test_translated_languages_have_distinct_derived_paths(project: Path) -> None
             "translation_shard_root": build_root / ".i18n_shards" / "locale",
             "cache_path": build_root / ".translation_cache" / f"{lang}.pkl",
             "lock_path": build_root / ".translation_cache" / f"{lang}.lock",
-            "snapshot_path": build_root / ".translation_cache" / f"{lang}.po.snapshot",
             "shard_lc_dir": build_root / ".i18n_shards" / "locale" / lang / "LC_MESSAGES",
             "legacy_mo_path": _po_path(project, lang).with_suffix(".mo"),
         }
@@ -492,7 +491,7 @@ def test_translated_languages_have_distinct_derived_paths(project: Path) -> None
             assert Path(got).is_absolute(), f"{lang}.{attr} must be an absolute Path"
             seen.setdefault(attr, set()).add(got)
     per_language_attrs = ("output_dir", "doctree_dir", "locale_dir", "po_path", "cache_path",
-                          "lock_path", "snapshot_path", "shard_lc_dir", "legacy_mo_path")
+                          "lock_path", "shard_lc_dir", "legacy_mo_path")
     for attr in per_language_attrs:
         assert len(seen[attr]) == len(_translated_codes(cfg)), f"{attr} is not distinct per language: {seen[attr]}"
 
@@ -506,7 +505,7 @@ def test_english_language_config_has_no_translation_paths(project: Path) -> None
     assert en.is_translated is False
     assert en.output_dir == cfg.build_root / "en"
     assert en.doctree_dir == cfg.build_root / ".doctrees" / "en"
-    for attr in ("cache_path", "lock_path", "snapshot_path", "shard_lc_dir", "legacy_mo_path"):
+    for attr in ("cache_path", "lock_path", "shard_lc_dir", "legacy_mo_path"):
         with pytest.raises(BuildConfigError):
             getattr(en, attr)
 
@@ -799,6 +798,26 @@ def test_to_json_leaves_a_concurrent_writers_temporary_alone(project: Path, tmp_
     in_flight.write_text("partial", encoding="utf-8")
     cfg.to_json(path)
     assert in_flight.read_text(encoding="utf-8") == "partial" and path.is_file()
+
+
+def test_a_snapshot_written_before_the_catalogue_copy_was_retired_is_still_read(
+        project: Path, tmp_path: Path) -> None:
+    """CP8 C5 L4: snapshots from earlier builds carry ``translation.snapshot_path``; reading them needs no shim.
+
+    ``from_json`` rebuilds from the stored inputs, and the launcher's diff reports the field once as removed.
+    """
+    cfg = MultiLanguageBuildConfig.from_inputs(project, languages=REQUESTED, build_root="build_test")
+    old = cfg.snapshot()
+    old_vi = old["projections"]["languages"]["vi"]["translation"]
+    assert "snapshot_path" not in old_vi
+    old_vi["snapshot_path"] = "build_test/.translation_cache/vi.po.snapshot"
+    path = tmp_path / CONTRACT_SNAPSHOT_FILENAME
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert MultiLanguageBuildConfig.from_json(path) == cfg
+    diff = diff_snapshots(json.loads(path.read_text(encoding="utf-8")), cfg.snapshot())
+    assert set(diff.changed) == {"vi.translation"}, diff.changed
+    assert set(diff.changed["vi.translation"]) == {"snapshot_path"}
+    assert format_diff(diff)   # the launcher prints it without error
 
 
 def test_from_json_rejects_a_bad_snapshot(tmp_path: Path) -> None:

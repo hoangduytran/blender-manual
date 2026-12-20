@@ -14,7 +14,7 @@ changes to the active language selection.
 | Private Git store | `tools/translations/environment_git.py` (`EnvironmentGit`) | **One bare repository per language**: `<private parent>/<checkout>-<hash>/<build root>-<hash>/<lang>.git`, with a lock file per language. Branch `refs/heads/environment`, pins under `refs/mihr/`. |
 | What it stores | same | Sphinx environment records changed by authoritative MIHR (per-document JSON plus the native environment). It does **not** store RST or PO content. |
 | Activation | `build_config.py`: `BF_LIVEHTML_ENVIRONMENT_GIT`, `BF_LIVEHTML_ENVIRONMENT_GIT_AUTHORITATIVE`; parent `path_for_private_git_livehtml`, default `../livehtml_git_repo` | Opt-in, off by default. The production parent does not exist, so no production state needs migrating. The only existing stores are benchmark copies under `BLENDER-REDUCED-MANUAL-EVIDENCE/git-*` (CP-2 Git policy comparison). |
-| PO baseline for semantic change detection | `smart_mo_compile._write_po_snapshot`, `<build>/.translation_cache/<lang>.po.snapshot` | A **complete copy of the catalogue** is rewritten after each accepted generation (vi 19.6 MB, fr 18.4 MB on the Reduced Manual), plus a pickled cache (`<lang>.pkl`, about 21–24 MB). |
+| PO baseline for semantic change detection | `smart_mo_compile._write_po_snapshot`, `<build>/.translation_cache/<lang>.po.snapshot` | A **complete copy of the catalogue** is rewritten after each accepted generation (vi 19.6 MB, fr 18.4 MB on the Reduced Manual), plus a pickled cache (`<lang>.pkl`, about 21–24 MB). (Retired by CP8 C5 L4: see §10.) |
 | RST change detection | Sphinx's own environment (modification times and dependencies) and the watcher's file events | No recorded snapshot. |
 
 So the current design has separate repositories per language, and keeps
@@ -106,8 +106,9 @@ page is acknowledged, not before.
    and English at start, record on save, publish after success, keep pending
    on failure.
 3. Environment stores into the same repository, with the migration above.
-4. Replace the full catalogue copy (`<lang>.po.snapshot`) with the published
-   blob, if the measured cost allows.
+4. ~~Replace the full catalogue copy (`<lang>.po.snapshot`) with the published
+   blob, if the measured cost allows.~~ Superseded by CP8 C5 L4: the copy is
+   retired in every mode, and nothing replaces it (§10).
 5. Reduced Manual qualification: successive sessions (vi; en,vi,fr; fr),
    concurrent saves, English changes, interrupted commits, restart, rollback,
    unchanged content. Measure storage, commit latency, lock contention,
@@ -285,37 +286,35 @@ Tests (`tests/translations/test_environment_git_retention.py`):
 `test_an_interrupted_migration_resumes_when_both_histories_match`,
 `test_an_interrupted_migration_with_differing_histories_is_refused`.
 
-## 10. The full catalogue copies (`<lang>.po.snapshot`): none with private Git (P49)
+## 10. The full catalogue copies (`<lang>.po.snapshot`): retired (P49, CP8 C5 L4)
 
 What they were: the compiler's last accepted catalogue bytes, in
 `<build>/.translation_cache/<lang>.po.snapshot` (19.6 MB vi, 18.4 MB fr on
 the Reduced Manual). Written by the conventional compile
 (`smart_mo_compile._publish_po_snapshot`) and by the incremental compiler's
-`DeferredCache.persist` when its bounded recovery chain restarts; read only
-by the conventional compile's RST touch step
-(`_touch_rsts_for_snapshot_diff`), which `no_touch_rst` disables. LiveHTML
-requires `no_touch_rst`, so in LiveHTML the copy was written and never read.
+`DeferredCache.persist`; read only by the conventional compile's RST touch
+step (`_touch_rsts_for_snapshot_diff`), which `no_touch_rst` disables, and
+there only when the cached per-document hashes were unavailable.
 
-P46 kept the copies because writing the catalogue into Git measured 233 ms
-against 8 ms for the copy. The owner's review of P44 asked for one
-authoritative persisted source snapshot instead. No second write is needed:
-LiveHTML already captures the catalogue's exact bytes before each render
-and commits them as the build's published snapshot
-(`refs/sources/published/<build>/<lang>`), and publishes only when the
-working file still has the signature it was read under.
+P49 stopped writing them with private Git (`catalogue_in_git`). CP8 C5 L4
+retired them in every mode. The touch step's fallback now compares each new
+shard's bytes with the shard on disk, the previous compile's output
+(`_touch_rsts_for_changed_shards`): every source document has a shard (empty
+when untranslated), so the documents whose shards differ, or whose shards
+are deleted, are those the cached hashes would have named. The bytes it
+serializes are the ones `_emit_shards` then writes, so it costs no second
+serialization. A first build has no shards and touches nothing, as before.
+`tests/translations/test_touch_recovery_native.py` holds the case the copy
+covered (a semantic identity migration, which keeps the Sphinx environment,
+after a document lost every translation) and passes with both designs.
 
-Now `ShardRunConfig.catalogue_in_git` (LiveHTML, private Git and
-`no_touch_rst`) makes both writers skip the copy, and the incremental
-compiler retires a stale one left by an earlier build without Git when it
-starts (`IncrementalCompiler.prime`), so a later run without Git can never
-diff against an out-of-date baseline. (The first version retired it only
-when a compile wrote; the live12 soak, whose session compiled nothing that
-persisted, kept the stale copies throughout.) The first conventional build
-with RST touching after such a session finds no copy; it skips the
-copy-based touch step only when its document-hash comparison is also
-unavailable, the same as a first build. Builds without private Git (the
-default, and every conventional build) keep writing and reading the copy
-exactly as before.
+`retire_po_snapshot` remains only to remove a copy an earlier build left
+(called at every compile under the language lock and at
+`IncrementalCompiler.prime`); it can be retired once no build root of an
+earlier build is in use. Configuration snapshots written by earlier builds
+still name `translation.snapshot_path`; they are read without a shim
+(`from_json` rebuilds from the stored inputs, and the launcher's diff reports
+the field as removed once).
 
 Derived data that stays: the compiler cache (`<lang>.cache`, the semantic
 map and shard layout) and the recovery baselines
@@ -333,10 +332,10 @@ The owner's guarantees, and where each is held:
 | Rapid saves cannot pair a newer catalogue with an older generation | Same signature check: a save during the render leaves the snapshot observed, not published | `test_live_snapshots_never_publish_a_newer_working_catalogue` |
 | A failed render leaves its changes detectable | `abandon` records observed only; `observed != published` | `test_live_snapshots_failed_batch_stays_pending_and_restart_recovers`, `test_failed_render_keeps_the_change_pending_across_restart` |
 | Restart reconstructs pending work | The published ref names the older generation; the startup render re-establishes the newer one | same tests; Reduced Manual restart check in every soak |
-| Unchanged content makes no commit or snapshot write | `commit_snapshot` reuses the tree; no copy is written | `test_unchanged_content_makes_no_commit`, `test_private_git_keeps_no_full_catalogue_copy` |
+| Unchanged content makes no commit or snapshot write | `commit_snapshot` reuses the tree; no copy is written | `test_unchanged_content_makes_no_commit`, `test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired` |
 | Inactive languages stay untouched | Per-language refs and indexes | `test_successive_sessions_share_one_repository` |
-| Operation without Git works independently | `catalogue_in_git` is false; the copy is written and read as before | `test_private_git_keeps_no_full_catalogue_copy` (last step), every Git-off test |
-| The translator's working PO is never overwritten | The repository reads the checkout through `--work-tree` and never checks out; the retired copy is in the build root, never the working catalogue | `test_private_git_keeps_no_full_catalogue_copy` |
+| Operation without Git works independently | No copy in either mode; the touch fallback reads the shards on disk | `test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired`, `test_touch_recovery_native.py`, every Git-off test |
+| The translator's working PO is never overwritten | The repository reads the checkout through `--work-tree` and never checks out; the retired copy is in the build root, never the working catalogue | `test_no_full_catalogue_copy_is_kept_and_an_old_one_is_retired` |
 
 ## 11. Qualification across successive sessions (increment 5, P45)
 

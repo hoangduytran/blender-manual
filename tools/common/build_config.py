@@ -260,7 +260,6 @@ class TranslationField(StrEnum):
     SIZE = "size"           # inside po_stat
     SHARD_LC_DIR = "shard_lc_dir"
     CACHE_PATH = "cache_path"
-    SNAPSHOT_PATH = "snapshot_path"
     FORCE_REBUILD = "force_rebuild"
     NO_TOUCH_RST = "no_touch_rst"
 
@@ -332,7 +331,6 @@ class TranslationCacheSuffix(StrEnum):
 
     CACHE = ".pkl"
     LOCK = ".lock"
-    SNAPSHOT = ".snapshot"   # appended to ``<lang>.po``
 
 
 DEFAULT_SHARED_LINK_MODE = "auto"
@@ -794,11 +792,6 @@ class LanguageBuildConfig:
         return self.translation_cache_dir / f"{self.language}{TranslationCacheSuffix.LOCK}"
 
     @property
-    def snapshot_path(self) -> Path:
-        self._require_translated("snapshot_path")
-        return self.translation_cache_dir / f"{self.language}{PO_SUFFIX}{TranslationCacheSuffix.SNAPSHOT}"
-
-    @property
     def shard_lc_dir(self) -> Path:
         self._require_translated("shard_lc_dir")
         return self.translation_shard_root / self.language / LC_MESSAGES
@@ -1084,7 +1077,6 @@ class MultiLanguageBuildConfig:
             TranslationField.PO_STAT: _po_stat_projection(record.po_stat),
             TranslationField.SHARD_LC_DIR: self._rel(record.shard_lc_dir),
             TranslationField.CACHE_PATH: self._rel(record.cache_path),
-            TranslationField.SNAPSHOT_PATH: self._rel(record.snapshot_path),
             TranslationField.FORCE_REBUILD: self.translation.force_rebuild,
             TranslationField.NO_TOUCH_RST: self.translation.no_touch_rst,
         })

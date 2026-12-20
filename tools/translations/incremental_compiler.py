@@ -119,7 +119,6 @@ class DeferredCache:
     cfg: compiler.ShardRunConfig
     root: Path
     token: GenerationToken
-    source: bytes | None
     payload: dict | None
     changes: tuple[dict, ...] = ()
     checksum: str | None = None
@@ -149,10 +148,8 @@ class DeferredCache:
                     return is_this_record and _is_current_input(self.cfg, self.token)
                 except recovery.REPLAY_ERRORS:
                     return False
-        # With private Git the repository holds the catalogue; only the derived cache is written.
-        copy = not self.cfg.catalogue_in_git
-        paths = (self.cfg.snapshot_path, self.cfg.cache_path) if copy else (self.cfg.cache_path,)
-        if not _managed_paths(self.root, self.cfg.lock_path, self.cfg.snapshot_path, self.cfg.cache_path):
+        # Only the derived cache is written: no catalogue copy is kept (CP8 C5 L4).
+        if not _managed_paths(self.root, self.cfg.lock_path, self.cfg.cache_path):
             raise ValueError('Unsafe managed compiler cache path')
         payload = self.payload.copy()
         # Plain-string keys (`.value`): the payload is pickled.
@@ -161,8 +158,7 @@ class DeferredCache:
         payload[receipts.SEARCH_FINGERPRINT] = receipts.search_fingerprint(payload[receipts.SEARCH_ENTRIES])
         body = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
         with ExitStack() as stack:
-            staged = [stack.enter_context(_staged_file(path, data))
-                      for path, data in zip(paths, (self.source, body) if copy else (body,))]
+            staged = stack.enter_context(_staged_file(self.cfg.cache_path, body))
             stack.enter_context(pending.render_lock(self.cfg))
             current, token = _generation(self.cfg)
             owns_receipt = token == self.token and _is_current_input(self.cfg, self.token)
@@ -170,12 +166,9 @@ class DeferredCache:
                 return False
             if not current.get(receipts.CACHE_DEFERRED):
                 return True
-            if not _managed_paths(self.root, *paths):
+            if not _managed_paths(self.root, self.cfg.cache_path):
                 raise ValueError('Unsafe managed compiler cache destination')
-            for temporary, path in zip(staged, paths):
-                os.replace(temporary, path)
-            if not copy:
-                compiler.retire_po_snapshot(self.cfg)
+            os.replace(staged, self.cfg.cache_path)
             sync_directory(self.cfg.cache_dir)
             if not _is_current_input(self.cfg, self.token):
                 return False
@@ -208,9 +201,8 @@ class IncrementalCompiler:
             return False
         try:
             with pending.render_lock(cfg):
-                if cfg.catalogue_in_git:
-                    # The session starts with the repository as the only persisted catalogue.
-                    compiler.retire_po_snapshot(cfg)
+                # The session keeps no catalogue copy: remove one an earlier build left (CP8 C5 L4).
+                compiler.retire_po_snapshot(cfg)
                 previous, token = _generation(cfg)
                 if not token or previous.get(receipts.CACHE_DEFERRED):
                     return False
@@ -395,8 +387,7 @@ class IncrementalCompiler:
         self.state.accept(delta)
         self.messages.update(changed_messages)
         self.cache, self.token, self.recovery = payload, token, record
-        return DeferredCache(cfg, self.root, token, None if compact else source,
-                             None if compact else payload, tuple(edits),
+        return DeferredCache(cfg, self.root, token, None if compact else payload, tuple(edits),
                              record[RecoveryKey.CHECKSUM] if record else None)
 
     def _is_patchable_shard(self, cfg, slug, changed_ids, ids, target):
