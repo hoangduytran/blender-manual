@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+import inspect
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import threading
 import time
 from functools import partial
 from pathlib import Path
+from types import FrameType
 from dataclasses import dataclass, field
 from enum import StrEnum
 from common.build_commands import ENV_RECONCILE_SHARD_SOURCES, ENV_TRACKED_DOCUMENTS
@@ -56,6 +58,7 @@ from resources.sphinx_static_assets import prepare_actual
 from translations.compiler_receipt import SOURCE_SUFFIXES
 from translations.sphinx_ui import RENDER_TAGS
 from livehtml.reload_response import touch_reload_markers
+from livehtml.shutdown_signals import STOPPED_STEP_MESSAGE, raised_through, session_step, shutdown_requests
 from livehtml.source_inventory import RECORD_VERSION, SourceInventory
 
 # A stdlib logger: the watcher runs in the launcher process, never inside Sphinx (check i, LR-1).
@@ -1407,7 +1410,9 @@ def run_live(args,config,launcher):
             if has_linked_shards:
                 raise ValueError(f'{LINKED_SHARD_REFUSAL}: {linked}')
     root = marked_root(repo, config.build_root)
-    with lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack:
+    # SIGINT and SIGTERM only request the stop (F1); the handlers cover the whole session, cleanup included.
+    with (shutdown_requests() as (stop_requested, _),
+          lock(root/SESSION_LOCK, nonblocking=True) as descriptor, contextlib.ExitStack() as serving_stack):
         # Let active writers and HTTP readers drain before another session or
         # one-shot build can open this root after an abrupt watcher exit.
         # Control-socket folders of killed sessions: their owner lock is free.
@@ -1423,7 +1428,20 @@ def run_live(args,config,launcher):
             socket_dir = serving_stack.enter_context(OwnedScratch(SERVING_SOCKET_PARENT, SERVING_SOCKET_PREFIX))
             descriptors = (descriptor, socket_dir.owner)
             endpoint = str(socket_dir.path / SERVING_SOCKET_NAME)
-        run_child = partial(launcher.run, pass_fds=descriptors)
+        # A child still running when the stop is requested is stopped; its step fails and is not acknowledged.
+        # The steps whose child was ended by a signal once the stop was requested (F1, review S2): only a failure
+        # that leaves through such a step is the stop's expected outcome (S2(a): not a later failure elsewhere, nor
+        # one of a worker thread's children); any other failure after a stop request is not.
+        session = inspect.currentframe().f_code
+        stopped_steps: list[FrameType] = []
+
+        def run_child(*args, **kwargs) -> int:
+            status = launcher.run(*args, pass_fds=descriptors, stop=stop_requested, **kwargs)
+            if status < 0 and stop_requested.is_set():
+                step = session_step(inspect.currentframe(), session)
+                if step is not None:
+                    stopped_steps.append(step)
+            return status
         control=root/CONTROL
         if control.is_symlink(): raise ValueError('Linked control directory')
         control.mkdir(exist_ok=True)
@@ -1501,8 +1519,18 @@ def run_live(args,config,launcher):
         # A due baseline is refreshed at shutdown only after a clean exit, never
         # from an environment a failed or interrupted batch may have left.
         clean_exit = False
-        in_batch = False
+        interrupted_batch = False
+
+        def stop_at_safe_point() -> None:
+            """Leave through the clean-exit path below once a shutdown signal asked for it (F1).
+
+            Raised here, between the session's steps, never by the signal handler.
+            """
+            if stop_requested.is_set():
+                raise KeyboardInterrupt
+
         try:
+            stop_at_safe_point()
             # Watch before initial work to avoid missing edits during startup.
             # Opted-in builds poll the native batch more frequently. The
             # normal debounce limit still applies to a burst of notifications.
@@ -1520,6 +1548,7 @@ def run_live(args,config,launcher):
                 if verified and endpoint:
                     verified = all(verified_search_seed(config, code) for code in codes)
                 launcher.announce(config,write=True)
+                stop_at_safe_point()
                 if verified:
                     current = decode_geometry(read_geometry(root))
                     includes = read_includes(config.for_language(DEFAULT_LANGUAGE).doctree_dir)
@@ -1532,6 +1561,7 @@ def run_live(args,config,launcher):
                     current, docs, geometry = startup_geometry(repo, root, codes)
                     search_updates = {}
                     for code in codes:
+                        stop_at_safe_point()
                         update = build(code, sorted(docs[code]) or None, po=False)
                         has_stale_find = (update is None and endpoint and config.for_language(code).is_translated
                                           and not verified_search_seed(config, code))
@@ -1541,6 +1571,7 @@ def run_live(args,config,launcher):
                         if update is not None:
                             search_updates[code] = update
                     for code, update in search_updates.items():
+                        stop_at_safe_point()
                         publish_search(code, update)
                     publish_geometry(root, *geometry)
                     config.publish_client_documents()   # outputs a cold start has just created
@@ -1559,6 +1590,7 @@ def run_live(args,config,launcher):
                     lambda code: render_settled(config, code))
                 for code in codes:
                     for _ in range(STARTUP_SETTLE_ATTEMPTS):
+                        stop_at_safe_point()
                         if settled(code):
                             break
                         verified = False
@@ -1567,6 +1599,7 @@ def run_live(args,config,launcher):
                             publish_search(code, update)
                     if not settled(code):
                         raise RuntimeError(f'Cannot settle the startup generation for {code}')
+                stop_at_safe_point()
                 if config.environment_git:
                     bootstrap_startup_environments(config, codes, environment_shards, source, roots,
                                                    startup=renders.startup_search)
@@ -1577,6 +1610,7 @@ def run_live(args,config,launcher):
                     if verified and not source_links:
                         refresh_checksums()
                     for code in codes:
+                        stop_at_safe_point()
                         if config.for_language(code).is_translated:
                             prime(code)
                     print('STAGE6 opted-in fast translation path ready', flush=True)
@@ -1604,22 +1638,24 @@ def run_live(args,config,launcher):
                                           after_batch=compact_environment_git_in_background if compacts_environment_git
                                           else None,
                                           snapshots=snapshots)
-                # Existing HTTP implementation, without its competing PO watcher.
+                # Existing HTTP implementation, without its competing PO watcher. Every server
+                # exits once it loses this watcher (--serving-owner), also after a SIGKILL (RC-1).
                 argv=launcher.commands.serve_argv(config,no_search_html_rebuild=True)
-                argv = [*argv, ServeOption.EXTERNAL_WATCH.value]
+                argv = [*argv, ServeOption.EXTERNAL_WATCH.value, ServeOption.SERVING_OWNER.value, str(os.getpid())]
                 if endpoint:
                     if not all(verified_search_seed(config, code) for code in codes):
                         raise RuntimeError('Managed outputs changed while preparing the serving baseline')
-                    argv.extend((ServeOption.SERVING_SOCKET.value, endpoint,
-                                 ServeOption.SERVING_OWNER.value, str(os.getpid())))
-                # Only a synchronized server exits when it loses the watcher (--serving-owner), so
-                # only it may hold the session lock: an orphaned unsynchronized server would keep
-                # every later session out.
+                    argv.extend((ServeOption.SERVING_SOCKET.value, endpoint))
+                # Only the synchronized server holds the session lock (unchanged by RC-1): an
+                # unsynchronized one still answers for up to its poll interval after a watcher's
+                # SIGKILL, and an immediate restart must not be refused for that.
+                stop_at_safe_point()
                 server = (launcher.spawn(argv, dict(os.environ), pass_fds=descriptors) if endpoint
                           else launcher.spawn(argv, dict(os.environ)))
                 if endpoint:
                     deadline = time.monotonic() + SERVING_READY_TIMEOUT_SECONDS
                     while True:
+                        stop_at_safe_point()
                         has_given_up = server.poll() is not None or time.monotonic() > deadline
                         if has_given_up:
                             raise RuntimeError('HTTP resident Find did not initialize')
@@ -1629,6 +1665,7 @@ def run_live(args,config,launcher):
                         except (FileNotFoundError, ConnectionRefusedError):
                             time.sleep(SERVING_READY_RETRY_SECONDS)
                 while True:
+                    stop_at_safe_point()
                     if server.poll() is not None: raise RuntimeError(f'HTTP server exited {server.returncode}')
                     active = coordinator.maintenance is not None and coordinator.maintenance.active is not None
                     # A renderer to prime waits for a quarter-second gap, not a
@@ -1641,6 +1678,7 @@ def run_live(args,config,launcher):
                             else PRIME_GAP_SECONDS if needs_prime else IDLE_POLL_SECONDS)
                     try: batch=events.get(timeout=wait)
                     except queue.Empty:
+                        stop_at_safe_point()
                         coordinator.poll_maintenance()
                         has_waiting_work = bool(coordinator.pending_search or coordinator.pending_po
                                                 or any(coordinator.pending_sources.values()))
@@ -1658,13 +1696,24 @@ def run_live(args,config,launcher):
                         # next session must reconcile before using tracked input.
                         (root / warm.RECEIPT).unlink(missing_ok=True)
                         raise
-                    in_batch = True
                     if not coordinator.process(batch): break
-                    in_batch = False
+                    # A stop signalled during the batch may have stopped its children: not a clean exit.
+                    interrupted_batch = stop_requested.is_set()
                 print('STAGE6 counters '+json.dumps(coordinator.counters),flush=True)
                 clean_exit = True
         except KeyboardInterrupt:
-            clean_exit = not in_batch
+            # Only from stop_at_safe_point: the handlers never raise.
+            clean_exit = not interrupted_batch
+        except Exception as exc:
+            is_stop_outcome = raised_through(exc, stopped_steps)
+            stopped_steps.clear()   # the frames are not kept past the decision
+            if not is_stop_outcome:
+                # Not an outcome of the stop (with or without a stop request): it propagates unchanged, after
+                # the cleanup below, and the launcher exits non-zero with its full traceback.
+                raise
+            # A step whose child the stop request stopped (for example a startup render): its work
+            # stays pending for the next session; the traceback is kept.
+            _logger.warning(STOPPED_STEP_MESSAGE, type(exc).__name__, exc_info=exc)
         finally:
             try:
                 if coordinator is not None:
@@ -1675,7 +1724,9 @@ def run_live(args,config,launcher):
                                                     startup=renders.startup_search)
                 if snapshots is not None:
                     snapshots.abandon(startup_snapshots)  # startup never became visible
-                    snapshots.close()
+                    # Bounded once a signal asked for the stop (review N1): WATCHER_STOP_TIMEOUT_SECONDS; when a
+                    # record is still unfinished then, its RuntimeError ends the session non-zero.
+                    snapshots.close(timeout=WATCHER_STOP_TIMEOUT_SECONDS if stop_requested.is_set() else None)
             finally:
                 try:
                     invalidate_warm()

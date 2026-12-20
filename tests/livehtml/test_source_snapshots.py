@@ -362,3 +362,59 @@ def test_source_paths_cover_every_text_input_but_no_binaries(setup):
     config = SimpleNamespace(project_root=checkout, source_dir=checkout / 'manual')
     commit, _ = repo.record('en', source_paths(config))
     assert tree(repo, commit) == ['manual/a/page.rst', 'manual/a/part.frag', 'manual/conf.py', 'manual/index.rst']
+
+
+def _held_records(live, repo, release, calls):
+    """vi's first record waits for *release* (a Git command that hangs); a second vi record queues behind it."""
+    commit_snapshot = repo.commit_snapshot
+
+    def held(code, index, blobs):
+        calls.append(code)
+        if len(calls) == 1:
+            release.wait(THREAD_TIMEOUT_SECONDS)
+        return commit_snapshot(code, index, blobs)
+
+    return patch.object(repo, 'commit_snapshot', side_effect=held)
+
+
+def test_a_stopping_session_closes_its_records_within_the_bound(setup):
+    """F1 review N1: with a timeout, close() returns within it although a record hangs; the queued record is
+    cancelled (recovered by the next session, as after a kill) and the caller learns it (RuntimeError)."""
+    checkout, parent, repo = setup
+    live = _live(checkout, parent, repo, [])
+    release, calls = threading.Event(), []
+    try:
+        with _held_records(live, repo, release, calls):
+            live.abandon(live.begin(['vi']))
+            live.abandon(live.begin(['vi']))
+            started = time.monotonic()
+            with pytest.raises(RuntimeError, match='MIHR records not finished within 0.5 s'):
+                live.close(timeout=0.5)
+            assert time.monotonic() - started < STARTUP_WAIT_SECONDS
+            release.set()
+            for executor in live.queues.values():
+                executor.shutdown(wait=True)
+        assert calls == ['vi']   # the queued record never started
+    finally:
+        release.set()
+
+
+def test_negative_control_an_unbounded_close_waits_for_the_hanging_record(setup):
+    """Without the timeout (the cooperative stop, unchanged), close() waits for every queued record."""
+    checkout, parent, repo = setup
+    live = _live(checkout, parent, repo, [])
+    release, calls = threading.Event(), []
+    try:
+        with _held_records(live, repo, release, calls):
+            live.abandon(live.begin(['vi']))
+            live.abandon(live.begin(['vi']))
+            closing = threading.Thread(target=live.close)
+            closing.start()
+            closing.join(1.0)
+            assert closing.is_alive()
+            release.set()
+            closing.join(THREAD_TIMEOUT_SECONDS)
+            assert not closing.is_alive()
+        assert calls == ['vi', 'vi']
+    finally:
+        release.set()

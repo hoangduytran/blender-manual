@@ -36,6 +36,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Sequence
 from enum import StrEnum
@@ -76,6 +77,7 @@ _GROUP_EXIT_WAIT_SECONDS = 0.5      # per signal, before escalating
 _GROUP_EXIT_POLL_SECONDS = 0.02
 _CHILD_TERMINATE_GRACE_SECONDS = 5
 _MIN_CHILD_WAIT_SECONDS = 0.1
+_CHILD_STOP_POLL_SECONDS = 0.1   # how often a child wait checks its caller's stop request
 _REBUILDER_STOP_GRACE_SECONDS = 1   # between pkill TERM and KILL
 
 
@@ -213,27 +215,48 @@ def announce(config: MultiLanguageBuildConfig, *, write: bool, verbose: bool = T
 # Process helpers
 # ---------------------------------------------------------------------------
 
-def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()) -> int:
+def _wait_for_child(process: subprocess.Popen, stop: threading.Event | None) -> int | None:
+    """Wait for *process* to exit; with *stop*, give up once it is set.
+
+    *stop* is read with ``is_set()`` only, every :data:`_CHILD_STOP_POLL_SECONDS`
+    (it may be set by a signal handler on the main thread, so no lock is taken).
+
+    :returns: The exit status, or None when *stop* was set first (the child still runs).
+    """
+    if stop is None:
+        return process.wait()
+    while not stop.is_set():
+        try:
+            return process.wait(timeout=_CHILD_STOP_POLL_SECONDS)
+        except subprocess.TimeoutExpired:
+            continue
+    return None
+
+
+def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=(),
+                        stop: threading.Event | None = None) -> int:
     """Run a rendering child in its own process group and clean the group up on failure.
 
     Used when the environment carries :data:`RENDER_PROOF_ENV`: parallel Sphinx
     workers share the parent's write-proof directory and environment pickle, so
     they must have exited before the caller discards its proof. When the child
-    ends with a non-zero status (or the wait is interrupted), the whole group is
-    sent SIGTERM, then SIGKILL, waiting up to :data:`_GROUP_EXIT_WAIT_SECONDS`
-    after each signal and stopping as soon as the group no longer exists.
+    ends with a non-zero status, or the wait is interrupted or stopped by *stop*,
+    the whole group is sent SIGTERM, then SIGKILL, waiting up to
+    :data:`_GROUP_EXIT_WAIT_SECONDS` after each signal and stopping as soon as
+    the group no longer exists.
 
     :param argv: Command to run, in :data:`PROJECT_ROOT`.
     :param env: Complete child environment.
     :param pass_fds: File descriptors the child inherits.
-    :returns: The child's exit status.
+    :param stop: The caller's stop request (see :func:`run`).
+    :returns: The child's exit status; negative (the signal) when *stop* stopped it.
     """
     # Parallel Sphinx workers share the parent's write-proof directory and
     # environment pickle. They must stop before the caller discards its proof.
     with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, start_new_session=True,
                           pass_fds=pass_fds) as process:
         try:
-            return process.wait()
+            _wait_for_child(process, stop)
         finally:
             if process.returncode != 0:
                 for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -252,27 +275,38 @@ def _run_render_process(argv: Sequence[str], env: dict[str, str], *, pass_fds=()
                     else:
                         continue
                     break
+    return process.returncode
 
 
-def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fds=()) -> int:
+def run(argv: Sequence[str], env: dict[str, str], *, check: bool = True, pass_fds=(),
+        stop: threading.Event | None = None) -> int:
     """Echo and run a child command in :data:`PROJECT_ROOT`, waiting for it.
 
     A rendering child (environment carries :data:`RENDER_PROOF_ENV`) runs through
     :func:`_run_render_process`, so its worker group is reaped on failure; any
-    other command runs with :func:`subprocess.run`.
+    other command runs with :func:`subprocess.run`, or, with *stop*, is stopped
+    by :func:`terminate_all` once *stop* is set.
 
     :param argv: Command to run; echoed first with a ``+`` prefix.
     :param env: Complete child environment.
     :param check: When true, a non-zero status raises.
     :param pass_fds: File descriptors the child inherits.
+    :param stop: The caller's stop request (LiveHTML's shutdown signals, F1): once
+        set, the child is stopped and its non-zero status returned, so the caller
+        treats the step as failed and never acknowledges it. None waits for the child.
     :returns: The exit status.
     :raises SystemExit: With the child's status when *check* is true and it failed.
     """
     print("+", commands.describe_argv(argv), flush=True)
     if env.get(RENDER_PROOF_ENV):
-        status = _run_render_process(argv, env, pass_fds=pass_fds)
-    else:
+        status = _run_render_process(argv, env, pass_fds=pass_fds, stop=stop)
+    elif stop is None:
         status = subprocess.run(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds).returncode
+    else:
+        with subprocess.Popen(list(argv), cwd=PROJECT_ROOT, env=env, pass_fds=pass_fds) as process:
+            if _wait_for_child(process, stop) is None:
+                terminate_all([process])
+        status = process.returncode
     if check and status != 0:
         raise SystemExit(status)
     return status

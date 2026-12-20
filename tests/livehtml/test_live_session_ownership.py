@@ -11,8 +11,10 @@ Each child proves which locks it holds: for each lock file, its inherited descri
 of the file cannot be locked, and its own descriptor can. In every mode every working child holds the root's session
 lock, so a child that outlives a killed watcher keeps a new session out; with synchronized Find it also holds
 the control-socket folder's owner lock, so no sweep takes the folder while it may use the socket. The one
-exception is the unsynchronized HTTP server, which never exits on its own and so must not hold the lock. The negative
-control runs the same child through ``launcher.run`` without the session's descriptors, and it holds nothing.
+exception is the unsynchronized HTTP server: it exits once it loses its watcher (``--serving-owner``, RC-1), but it
+does not hold the lock, so an immediate restart after a watcher's SIGKILL is never refused while it is still
+leaving. The negative control runs the same child through ``launcher.run`` without the session's descriptors, and
+it holds nothing.
 
 The control-socket folders live in this test's own folder under a test-only prefix (review S2): no test reads
 or sweeps the real ``/tmp/manual-view-*``.
@@ -192,8 +194,8 @@ def test_synchronized_children_hold_the_session_lock_and_the_control_folder_owne
 def test_every_mode_hands_the_session_lock_to_every_child(monkeypatch, tmp_path):
     """Without synchronized Find there is no control socket, but children still hold the session lock (L3b B2).
 
-    The exception is the HTTP server: unsynchronized, it has no ``--serving-owner`` and does not exit when the
-    watcher dies, so holding the lock it would keep every later session out."""
+    The exception is the HTTP server: unsynchronized, it does not hold the lock. It exits once its watcher
+    dies (``--serving-owner``, RC-1; tests/livehtml/test_shutdown_signals.py)."""
     seen = _session(monkeypatch, tmp_path, synchronized=False)
     lock = watcher.SESSION_LOCK
     assert seen['endpoint'] is None and len(seen['descriptors']) == 1

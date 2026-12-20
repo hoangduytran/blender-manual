@@ -40,7 +40,7 @@ class NativeRenderTests(unittest.TestCase):
         self.assertFalse(proof.exists())
 
     def render(self, mode="normal", after_child=None, during_child=None, source_events=(),
-               prioritize=False, require_complete=False):
+               prioritize=False, require_complete=False, runner=None):
         self.config.write_snapshots()
         settings = (
             "import os, sys\n"
@@ -134,7 +134,7 @@ class NativeRenderTests(unittest.TestCase):
                 after_child()
             return proc.returncode
 
-        return run_sphinx(self.config, "vi", argv, env, run, require_complete=require_complete)
+        return run_sphinx(self.config, "vi", argv, env, runner or run, require_complete=require_complete)
 
     def html(self, page="x"):
         return self.config.for_language("vi").output_dir / f"{page}.html"
@@ -279,6 +279,45 @@ class NativeRenderTests(unittest.TestCase):
             self.cfg, initial, initial.documents, success=True,
         ))
         self.assertEqual(self.state(), state)
+
+    def test_a_render_stopped_by_the_session_stop_request_is_never_acknowledged(self):
+        """F1: LiveHTML's stop request stops a render child that is writing a page; nothing is acknowledged.
+
+        The real child runner (``launcher.run`` with the session's ``stop``, a render in its own session)
+        stops the held render; the ticket and the receipt's pending state are exactly as before, and the next
+        render (a restarted session) acknowledges the generation.
+        """
+        import threading
+        from functools import partial
+        from launcher import run
+
+        self.compile()
+        initial = pending_invalidations.ticket(self.cfg)
+        before = self.state()
+        self.assertTrue(before["pending"])
+        gate = self.root / "render-ready"
+        stop = threading.Event()
+        held = {}
+
+        def stop_once_held():
+            deadline = time.monotonic() + 30
+            while not gate.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            held["at"] = time.monotonic()
+            stop.set()
+
+        threading.Thread(target=stop_once_held, daemon=True).start()
+        status = self.render("hold", runner=partial(run, stop=stop))
+        stopped_after = time.monotonic() - held["at"]
+        self.assertTrue(gate.exists())
+        self.assertNotEqual(status, 0)
+        # Well before the fixture's own 10 s gate timeout: the stop request ended it.
+        self.assertLess(stopped_after, 4)
+        self.assertEqual(pending_invalidations.ticket(self.cfg), initial)
+        self.assertEqual(self.state(), before)
+        gate.unlink()
+        self.assertEqual(self.render(), 0)
+        self.assertFalse(self.state()["pending"])
 
     def test_compiler_waits_while_sphinx_holds_generation(self):
         self.compile()

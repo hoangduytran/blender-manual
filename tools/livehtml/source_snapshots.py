@@ -6,7 +6,7 @@ repository itself is :mod:`translations.mihr_repository`.
 """
 
 from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 import threading
@@ -327,9 +327,37 @@ class LiveSnapshots:
         path = (Path(self.config.source_dir).relative_to(Path(self.config.project_root)) / name).as_posix()
         return catalogue_capture.Capture(self.repository.blob(commit, path), tuple(signature), read_ns)
 
-    def close(self) -> None:
-        """Finish queued records, stop the workers, then compact (session end)."""
-        self.capture.shutdown(wait=True)
-        for queue in self.queues.values():
-            queue.shutdown(wait=True)
+    def close(self, timeout: float | None = None) -> None:
+        """Finish queued records, stop the workers, then compact (session end).
+
+        *timeout*: a session stopping on a signal (F1, review N1). The queued
+        records get *timeout* seconds in all, measured as :meth:`drain` does
+        (a marker queued behind them). If one is unfinished then, the records
+        not yet started are cancelled and ``RuntimeError`` is raised: recovery
+        is that of a killed session (the published ref still names the older
+        generation; the next process removes the orphaned index copies,
+        ``MihrRepository`` index sweep). A record already running is not
+        stopped: it finishes on its own thread (its snapshot commit, about five
+        Git commands, then its publication, then a repack under the
+        repository's blocking lock), each Git command bounded by
+        ``GIT_TIMEOUT_SECONDS``; the interpreter's exit joins that one record
+        only, not the queue. The bound covers the records, not the compaction
+        that follows them when they finish in time.
+
+        :raises RuntimeError: with *timeout*, a record still unfinished then;
+            the caller's session then exits non-zero.
+        """
+        if timeout is None:
+            self.capture.shutdown(wait=True)
+            for queue in self.queues.values():
+                queue.shutdown(wait=True)
+            self._compact(COMPACT_LOOSE)
+            return
+        executors = [self.capture, *self.queues.values()]
+        _, unfinished = wait([executor.submit(lambda: None) for executor in executors], timeout)
+        for executor in executors:
+            executor.shutdown(wait=False, cancel_futures=True)
+        if unfinished:
+            raise RuntimeError(f'MIHR records not finished within {timeout:g} s of the stop request; '
+                               f'the rest are cancelled and recovered by the next session')
         self._compact(COMPACT_LOOSE)
