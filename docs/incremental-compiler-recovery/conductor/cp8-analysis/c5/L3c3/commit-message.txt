@@ -1,0 +1,62 @@
+CP8 C5 L3c-3: shared-asset seeding and per-language overrides publish through atomic_copy
+
+L3c-2 review N4 and the L3c-2 record §4: two more direct copies in shared_assets.
+
+- _seed_or_link copied a language's file straight into the shared tree every language links to. A kill
+  left a partial shared file that the next build linked languages to (force_shared for _static), and a
+  dangling link at the shared path was written through, creating a file outside the shared tree. The
+  copy is now published with resources.images.atomic_copy through a stage in the shared root.
+- _apply_overrides unlinked the language's link to shared and then copied the override in place: the
+  asset was missing, then partial, until the copy finished. It is now published with atomic_copy through
+  a stage in the language's output root. The rename replaces the target's directory entry, so the
+  preservation rule holds without the unlink: a copy never writes through the target's own entry (a
+  symbolic or hard link to the shared base). A parent directory linked into the shared base would still
+  be written through, as before; no supported layout has one (legacy sharing links files only, and
+  managed mode refuses legacy sharing).
+- One helper, _LazyStage, gives each copying operation (theme refresh, seed, override) its owned stage:
+  it removes abandoned stages when constructed, also when nothing is copied, and makes the OwnedScratch
+  on the first copy. It replaces the inline lazy stage of the theme refresh (L3c-2), so the pattern is
+  written once. The prefix becomes SHARED_ASSETS_STAGE_PREFIX (.shared-assets-stage-), and
+  SHARED_THEME_STAGE_PREFIX joins RETIRED_SYMBOLS; with C5e-1's two entries the floor is 51 + 2 + 1 = 54.
+
+Unchanged: link_or_copy, the link mode, force_shared, copy_new and the orphan skip, the logged steps
+and counts, _materialize_symlinked_dir.
+
+Evidence: a seed failing part-way leaves no shared file and the language file in place; a dangling
+shared link is replaced, nothing is written at its target; an override over a symbolic link or a hard
+link leaves the shared bytes and link count unchanged and the target a regular file; an override
+failing part-way leaves the language's link readable; an override run that copies nothing removes an
+abandoned stage; the seed's stage is a sibling of shared/<subdir>, never inside it; replacing a
+dangling shared link is logged at INFO. The theme tests (T7-T9, S2) pass with the helper. Controls killed: seed back to
+copy2, override back to unlink plus copy2, override copying through the link, the override stage inside
+the walked tree, the seed stage inside the walked tree, no INFO record, the sweep moved to the first copy, no cleanup, an eager stage.
+Reduced Manual clone (legacy en and vi builds into a fresh root): the English build seeds 184 shared
+images and the theme CSS with no stage left; a vi override (override root given with -D, outside the
+clone's catalogues) replaces vi's link with 0 missing observations in 420 polls at 1 ms, the shared
+bytes and the English link unchanged, and abandoned stages planted in the shared root and the vi
+output root removed.
+
+Tests collected: the parent's count plus 8, all in tests/assets/test_shared_assets.py (35 -> 43): the
+  six cases of the reviewed patch, the review's S1 test (seed stage location) and its N1 test (the INFO
+  record). test_architecture.py's count is unchanged (50).
+
+Introduced: _LazyStage; SHARED_ASSETS_STAGE_PREFIX; an INFO record when a dangling shared link is replaced;
+  seven tests (eight cases) in tests/assets/test_shared_assets.py.
+Superseded: SHARED_THEME_STAGE_PREFIX; the direct copies in _seed_or_link and _apply_overrides; the
+  theme refresh's inline stage.
+Removed: in _seed_or_link the ensuredir and shutil.copy2; in _apply_overrides the unlink, ensuredir and
+  shutil.copy2; the theme refresh's stage/try/finally. No parallel path.
+Remains, and why: the link replacement in a language tree (out_file.unlink() then link_or_copy, in
+  _seed_or_link, _materialize_symlinked_dir and self-heal) still has a short window with no file; it is a
+  link operation, not a copy. A configured shared or language subdirectory that is a link to another
+  file system would fail the rename (EXDEV), as recorded for L3c-2. A kill between the unlink and
+  link_or_copy leaves the language file missing; the next dedup walks only existing files, and Sphinx's
+  static copy (_static) or the image self-heal (_images) restores it on the next build. A parent
+  directory linked into the shared base is written through (pre-existing, no supported layout; no new
+  guard, by ruling). An abandoned override stage in a language root is swept only when that language
+  next applies overrides; it is private and never walked.
+Temporary or experimental code remaining: none.
+Permanent behavioural coverage preserved: yes; every existing shared_assets test passes.
+Unnecessary complexity or duplication: none; one stage helper for the three operations.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

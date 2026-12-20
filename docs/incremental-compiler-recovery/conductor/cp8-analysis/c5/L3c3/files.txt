@@ -1,0 +1,3 @@
+build_files/extensions/shared_assets.py
+tests/architecture/test_architecture.py
+tests/assets/test_shared_assets.py

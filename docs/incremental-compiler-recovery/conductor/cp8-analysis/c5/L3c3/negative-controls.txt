@@ -1,0 +1,29 @@
+== K1 _seed_or_link back to a direct copy2 into the shared tree: KILLED (2 failed, 39 passed in 0.35s)
+    FAILED tests/assets/test_shared_assets.py::test_a_seed_killed_mid_copy_leaves_no_shared_file
+    FAILED tests/assets/test_shared_assets.py::test_a_seed_replaces_a_dangling_shared_link_and_writes_nothing_at_its_target
+== K2 _apply_overrides back to unlink plus copy2: KILLED (1 failed, 40 passed in 0.32s)
+    FAILED tests/assets/test_shared_assets.py::test_an_override_killed_mid_copy_leaves_the_language_link_readable
+== K3 _apply_overrides copies through the link (no unlink, direct copy2): KILLED (7 failed, 34 passed in 0.36s)
+    FAILED tests/assets/test_shared_assets.py::test_an_override_never_writes_through_a_link_into_the_shared_base[symlink]
+    FAILED tests/assets/test_shared_assets.py::test_an_override_never_writes_through_a_link_into_the_shared_base[hardlink]
+    FAILED tests/assets/test_shared_assets.py::test_an_override_killed_mid_copy_leaves_the_language_link_readable
+    FAILED tests/assets/test_shared_assets.py::test_override_replaces_symlink_without_mutating_shared
+    FAILED tests/assets/test_shared_assets.py::test_static_override_materializes_for_language
+    FAILED tests/assets/test_shared_assets.py::test_legacy_whole_dir_symlink_override_is_materialized
+    FAILED tests/assets/test_shared_assets.py::test_on_build_finished_applies_english_override
+== K4 the override stage inside the walked out_dir: KILLED (1 failed, 40 passed in 0.42s)
+    FAILED tests/assets/test_shared_assets.py::test_an_override_run_that_copies_nothing_still_removes_an_abandoned_stage
+== K5 the _LazyStage sweep moved into path() (only on a first copy): KILLED (3 failed, 38 passed in 0.41s)
+    FAILED tests/assets/test_shared_assets.py::test_an_override_run_that_copies_nothing_still_removes_an_abandoned_stage
+    FAILED tests/assets/test_shared_assets.py::test_theme_stages_abandoned_are_removed_and_live_ones_kept
+    FAILED tests/assets/test_shared_assets.py::test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps
+== K6 the stage is not cleaned up: KILLED (7 failed, 34 passed in 0.40s)
+    FAILED tests/assets/test_shared_assets.py::test_a_seed_killed_mid_copy_leaves_no_shared_file
+    FAILED tests/assets/test_shared_assets.py::test_a_seed_replaces_a_dangling_shared_link_and_writes_nothing_at_its_target
+    FAILED tests/assets/test_shared_assets.py::test_an_override_never_writes_through_a_link_into_the_shared_base[symlink]
+    FAILED tests/assets/test_shared_assets.py::test_an_override_never_writes_through_a_link_into_the_shared_base[hardlink]
+    FAILED tests/assets/test_shared_assets.py::test_an_override_killed_mid_copy_leaves_the_language_link_readable
+    FAILED tests/assets/test_shared_assets.py::test_a_refresh_killed_mid_copy_leaves_the_previous_shared_file
+    FAILED tests/assets/test_shared_assets.py::test_theme_stages_abandoned_are_removed_and_live_ones_kept
+== K7 the seed stage made eagerly for every dedup: KILLED (1 failed, 40 passed in 0.50s)
+    FAILED tests/assets/test_shared_assets.py::test_a_build_with_no_theme_change_makes_no_stage_and_still_sweeps

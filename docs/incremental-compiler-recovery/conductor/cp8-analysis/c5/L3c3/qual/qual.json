@@ -1,0 +1,34 @@
+{
+ "build_en": {
+  "rc": 0,
+  "seconds": 2.76
+ },
+ "seed": {
+  "shared_css_regular": true,
+  "en_css_is_link_to_shared": true,
+  "shared_images": 184,
+  "stages_after": []
+ },
+ "build_vi_plain": {
+  "rc": 0,
+  "seconds": 2.53
+ },
+ "vi_link_before_override": true,
+ "build_vi_override": {
+  "rc": 0,
+  "seconds": 0.63
+ },
+ "override": {
+  "vi_regular_with_override": true,
+  "vi_nlink": 1,
+  "shared_unchanged": true,
+  "en_still_resolves_shared": true,
+  "missing_observations": 0,
+  "polls": 420,
+  "abandoned_removed": [
+   true,
+   true
+  ],
+  "stages_after": []
+ }
+}
