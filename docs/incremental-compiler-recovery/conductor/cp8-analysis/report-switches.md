@@ -21,6 +21,15 @@ Branch-added 38, classified:
 | Temporary development switch | 10 | BF_LIVEHTML_MIHR_{FRAGMENT,AUTHORITATIVE,GROUPED,MULTIDOC,SYNC_FIND,DOM}, BF_LIVEHTML_INCREMENTAL_RECOVERY, BF_LIVEHTML_FAST, BF_LIVEHTML_MIHR_PARTITION, BF_LIVEHTML_MIHR_ENGLISH |
 | Obsolete experimental switch | 4 | BF_STAGE7_SECTION_DIRTY, BF_SHARED_STAGE5D, BF_SHARED_STAGE6, BF_LIVEHTML_ENVIRONMENT_GIT_COMPACT |
 
+**Test-only environment variables (not product switches; not counted above or in M4).** Only tests read them;
+nothing under `tools/`, `build_files/`, the Makefile or `conf.py` does (grep, CP8 RC-6, auditor round 87 RC6-2):
+
+| Name | Read by | Purpose |
+|---|---|---|
+| `BLENDER_MANUAL_BUILD_TESTS` | `tests/build_config/test_incremental_matrix.py` | opts in to the real-build integration matrix |
+| `BLENDER_MANUAL_MATRIX_ROOT` | the same test (CP8 RC-6) | project root the matrix runs `make` in (default: the checkout); a disposable Reduced Manual clone |
+| `BLENDER_MANUAL_MATRIX_PROBE` | the same test (CP8 RC-6) | RST edited in run 3, relative to that root and resolving inside it; needs `BLENDER_MANUAL_MATRIX_ROOT` (default: the Full Manual probe) |
+
 Plus non-environment switches the branch added: launcher commands `resources`, `resources-preview` (Makefile targets of the same names); Sphinx tags `shared_stage5`, `shared_stage5_native`, `shared_stage5d`, `shared_stage6` (manual/conf.py:702-726); conf value `managed_ui_fingerprint` (conf.py `setup`); internal CLI options `serve_docs.py --serving-socket/--serving-owner/--stage6-external-watch`, `index_builder --compiled/--reconcile-headings`; and an implicit switch: the Git branch name `BRANCH = 'feature/new_make_for_foreign_languages'` (tools/resources/images.py:26) checked by 9 CLIs.
 
 **Main finding:** the user-visible MIHR configuration is a staircase of 9 environment flags that the qualified lane always sets together (tests/conductor/soak.py:45-48, repository_sessions.py:49-52). The watcher only accepts a linear chain of them (tools/livehtml/watcher.py:1382-1397), so 2^9 nominal combinations reduce to ~6 legal ones, of which only the top one is production. Collapsing them into `BF_LIVEHTML_MIHR` removes 7 names and the single-document MIHR path (~370 lines). With the 4 obsolete switches, partition and the stage aliases: 61 → 49 environment names, user-visible branch switches 26 → 13.

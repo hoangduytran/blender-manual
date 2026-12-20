@@ -28,6 +28,18 @@ other runs take tens of seconds each.  Skipped unless the environment sets
 ``BLENDER_MANUAL_BUILD_TESTS=1``.
 
 Run: BLENDER_MANUAL_BUILD_TESTS=1 python3 -m pytest tests/build_config/test_incremental_matrix.py -q -s
+
+Reduced Manual (CP8 RC-6, owner approval 2026-12-20 13:07): set
+``BLENDER_MANUAL_MATRIX_ROOT`` to a disposable Reduced Manual clone and
+``BLENDER_MANUAL_MATRIX_PROBE`` to one of its RST files, relative to that root
+(for example ``tests/manual/addons/scene_gltf2.rst``, the probe of the
+recorded RC-6 run). ``make`` then runs in the clone, the probe edit and its
+restore touch only the clone, and the edited page is the probe's path below
+the folder holding ``conf.py``. The assertions are unchanged; the result is
+Reduced Manual evidence, never Full Manual qualification. Both default to this
+checkout and the Full Manual probe above. Before any build the test refuses a
+probe without its own root (it would edit this checkout) and a probe that
+resolves outside its root (an absolute path, ``..`` or a link).
 """
 
 from __future__ import annotations
@@ -36,12 +48,15 @@ import os
 import shutil
 import subprocess
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT: Path = Path(__file__).resolve().parents[2]
-PROBE_RST: Path = REPO_ROOT / "manual" / "render" / "color_management" / "system_configuration.rst"
+ROOT_VAR = "BLENDER_MANUAL_MATRIX_ROOT"
+PROBE_VAR = "BLENDER_MANUAL_MATRIX_PROBE"
+DEFAULT_ROOT: Path = Path(__file__).resolve().parents[2]
+DEFAULT_PROBE = "manual/render/color_management/system_configuration.rst"
 PROBE_COMMENT: bytes = (
     b"\n.. build-config incremental-matrix probe (tests/build_config/test_incremental_matrix.py)\n"
 )
@@ -58,17 +73,39 @@ READING_SOURCES = "reading sources... ["
 FULL_REREAD = "2295 added"
 
 
+def _matrix_paths(environ: Mapping[str, str]) -> tuple[Path, Path]:
+    """The project root the matrix builds in and the RST that run 3 edits, both resolved.
+
+    Raises ``ValueError`` before any build when a probe is given without its own
+    root (the edit would land in this checkout), or when the probe resolves
+    outside the root (an absolute path, ``..`` or a link), so the edit and its
+    restore can only touch that root. An empty variable counts as unset.
+    """
+    root_text = environ.get(ROOT_VAR, "")
+    probe_text = environ.get(PROBE_VAR, "")
+    if probe_text and not root_text:
+        raise ValueError(f"{PROBE_VAR} needs {ROOT_VAR}: a probe without its own root would edit this checkout")
+    root = Path(root_text or DEFAULT_ROOT).resolve()
+    probe = (root / (probe_text or DEFAULT_PROBE)).resolve()
+    if probe == root or not probe.is_relative_to(root):
+        raise ValueError(f"{PROBE_VAR} {probe_text!r} resolves outside {ROOT_VAR} {root}")
+    return root, probe
+
+
+def _probe_page(probe: Path) -> str:
+    """The HTML page of *probe*: its path below the nearest folder holding ``conf.py``."""
+    source = next(folder for folder in probe.parents if (folder / "conf.py").is_file())
+    return probe.relative_to(source).with_suffix(".html").as_posix()
+
+
 def _targets_line(count: int) -> str:
     return f"targets for {count} source files that are out of date"
 
 
-pytestmark = [
-    pytest.mark.skipif(
-        os.environ.get(OPT_IN_VAR) != "1",
-        reason=f"integration matrix runs real Sphinx builds (~5 min); set {OPT_IN_VAR}=1 to enable",
-    ),
-    pytest.mark.skipif(shutil.which("make") is None, reason="GNU make not on PATH"),
-]
+real_builds = pytest.mark.skipif(
+    os.environ.get(OPT_IN_VAR) != "1" or shutil.which("make") is None,
+    reason=f"integration matrix runs real Sphinx builds (~5 min) with GNU make; set {OPT_IN_VAR}=1 to enable",
+)
 
 
 def _build_env(**extra: str) -> dict[str, str]:
@@ -82,13 +119,13 @@ def _build_env(**extra: str) -> dict[str, str]:
     return env
 
 
-def _run_make(build_root: Path, stage: str, **extra_env: str) -> str:
+def _run_make(root: Path, build_root: Path, stage: str, **extra_env: str) -> str:
     """Run ``make html-direct BF_LANG=en BUILDDIR=<build_root> local`` and return its output."""
     command = ["make", "html-direct", "BF_LANG=en", f"BUILDDIR={build_root}", "local"]
     started = time.monotonic()
     proc = subprocess.run(
         command,
-        cwd=REPO_ROOT,
+        cwd=root,
         env=_build_env(**extra_env),
         capture_output=True,
         text=True,
@@ -115,20 +152,22 @@ def _html_newer_than(outdir: Path, marker_ns: int) -> list[str]:
     )
 
 
+@real_builds
 def test_incremental_matrix_no_op_rerun_single_edit_and_check_repeatable_toggle(tmp_path: Path) -> None:
+    root, probe = _matrix_paths(os.environ)
     build_root = tmp_path / "build_test"
     outdir = build_root / "en"
     assert not build_root.exists()
 
     # --- run 1: fresh build root -------------------------------------------
-    output = _run_make(build_root, "run1-fresh")
+    output = _run_make(root, build_root, "run1-fresh")
     assert NEW_CONFIG in output, "[run1] a fresh build root must start with a new environment"
     assert (outdir / "index.html").is_file(), "[run1] no index.html produced"
     assert (outdir / ".buildinfo").is_file(), "[run1] no .buildinfo produced"
 
     # --- run 2: identical invocation -> no-op --------------------------------
     marker = _marker()
-    output = _run_make(build_root, "run2-identical")
+    output = _run_make(root, build_root, "run2-identical")
     assert _targets_line(0) in output, "[run2] identical re-run must have 0 outdated sources"
     for forbidden in (BUILD_INFO_MISMATCH, CONFIG_CHANGED, FULL_REREAD, READING_SOURCES):
         assert forbidden not in output, f"[run2] identical re-run must not log {forbidden!r}"
@@ -136,22 +175,22 @@ def test_incremental_matrix_no_op_rerun_single_edit_and_check_repeatable_toggle(
     rewritten = _html_newer_than(outdir, marker)
     assert len(rewritten) <= 3, f"[run2] {len(rewritten)} HTML files rewritten on a no-op run: {rewritten[:20]}"
 
-    original = PROBE_RST.read_bytes()
+    original = probe.read_bytes()
     try:
         # --- run 3: one RST edit -> only that page (+ index/search/genindex/404) --
-        PROBE_RST.write_bytes(original + PROBE_COMMENT)
+        probe.write_bytes(original + PROBE_COMMENT)
         marker = _marker()
-        output = _run_make(build_root, "run3-one-edit")
+        output = _run_make(root, build_root, "run3-one-edit")
         assert _targets_line(1) in output, "[run3] exactly one source must be outdated after one edit"
         assert CONFIG_CHANGED not in output, "[run3] an RST edit is not a config change"
         assert not (outdir / ".buildinfo.bak").exists(), "[run3] .buildinfo mismatch created .buildinfo.bak"
         rewritten = _html_newer_than(outdir, marker)
-        assert "render/color_management/system_configuration.html" in rewritten, f"[run3] edited page not rewritten: {rewritten}"
+        assert _probe_page(probe) in rewritten, f"[run3] edited page not rewritten: {rewritten}"
         assert len(rewritten) <= 6, f"[run3] {len(rewritten)} HTML files rewritten after one edit: {rewritten[:20]}"
 
         # --- run 4: BF_CHECK_REPEATABLE=0 -> no re-read, no rewrite -------------
         marker = _marker()
-        output = _run_make(build_root, "run4-check-repeatable-off", BF_CHECK_REPEATABLE="0")
+        output = _run_make(root, build_root, "run4-check-repeatable-off", BF_CHECK_REPEATABLE="0")
         assert _targets_line(0) in output, "[run4] BF_CHECK_REPEATABLE=0 must not re-read any source"
         assert CONFIG_CHANGED not in output, "[run4] BF_CHECK_REPEATABLE is post-build, not a CONFIG_CHANGED"
         assert BUILD_INFO_MISMATCH not in output, "[run4] BF_CHECK_REPEATABLE must not change .buildinfo"
@@ -159,4 +198,42 @@ def test_incremental_matrix_no_op_rerun_single_edit_and_check_repeatable_toggle(
         rewritten = _html_newer_than(outdir, marker)
         assert len(rewritten) <= 3, f"[run4] {len(rewritten)} HTML files rewritten on a switch toggle: {rewritten[:20]}"
     finally:
-        PROBE_RST.write_bytes(original)
+        probe.write_bytes(original)
+
+
+# --- the path guards: no build, always collected -----------------------------
+
+
+def test_defaults_are_this_checkout_and_the_full_manual_probe():
+    root, probe = _matrix_paths({})
+    assert root == DEFAULT_ROOT.resolve()
+    assert probe == (DEFAULT_ROOT / DEFAULT_PROBE).resolve()
+    assert _probe_page(probe) == "render/color_management/system_configuration.html"
+
+
+def test_a_probe_inside_its_root_is_accepted(tmp_path):
+    (tmp_path / "manual").mkdir()
+    root, probe = _matrix_paths({ROOT_VAR: str(tmp_path), PROBE_VAR: "manual/page.rst"})
+    assert (root, probe) == (tmp_path.resolve(), (tmp_path / "manual" / "page.rst").resolve())
+
+
+@pytest.mark.parametrize("environ", [{PROBE_VAR: "tests/manual/addons/index.rst"},
+                                     {ROOT_VAR: "", PROBE_VAR: "tests/manual/addons/index.rst"}])
+def test_a_probe_without_its_own_root_is_refused(environ):
+    """Without a root the probe would edit this checkout's RST: refused before any build."""
+    with pytest.raises(ValueError, match=ROOT_VAR):
+        _matrix_paths(environ)
+
+
+@pytest.mark.parametrize("probe", ["../outside.rst", "manual/../../outside.rst", "ABSOLUTE", "link/page.rst", "."])
+def test_a_probe_outside_its_root_is_refused(tmp_path, probe):
+    """An absolute path, ``..``, a link out of the root, or the root itself: refused before any build."""
+    root = tmp_path / "clone"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (root / "link").symlink_to(outside, target_is_directory=True)
+    if probe == "ABSOLUTE":
+        probe = str(outside / "page.rst")
+    with pytest.raises(ValueError, match="resolves outside"):
+        _matrix_paths({ROOT_VAR: str(root), PROBE_VAR: probe})
