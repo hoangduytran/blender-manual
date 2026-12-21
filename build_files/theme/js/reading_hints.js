@@ -68,6 +68,7 @@
     const relatedLinks = ".related-pages a[href]";
     const relatedTitle = ".title";
     const sidebarTree = ".sidebar-tree";
+    const expander = "input.toctree-checkbox";
     const toctreeWrapper = ".toctree-wrapper";
     const captions = `${sidebarTree} p.caption .caption-text, ${toctreeWrapper} p.caption .caption-text`;
     // A page view opened from a Find hit (serve_docs.TEXT_FRAGMENT_DIRECTIVE, QueryParam.FIND_QUERY):
@@ -416,6 +417,22 @@
         return wrapper ? page : INDEX_PAGE;
     }
 
+    /**
+     * Whether *link* sits in a collapsed branch of the sidebar tree. The sidebar
+     * lists the whole Manual (about 2,400 links), of which a page shows a few dozen;
+     * pilling the hidden ones cost about 1.9 s per page view. A branch is pilled
+     * when it is expanded (see the change listener below).
+     */
+    function isCollapsed(link) {
+        if (!link.closest(sidebarTree)) return false;
+        for (let item = link.closest("li")?.parentElement?.closest("li"); item;
+            item = item.parentElement?.closest("li")) {
+            const box = item.querySelector(`:scope > ${expander}`);
+            if (box && !box.checked) return true;
+        }
+        return false;
+    }
+
     function pillUnique(host, accepted, tally) {
         const text = shownText(host).text;
         const matches = new Set(accepted.filter(hint => hint.text === text));
@@ -432,7 +449,7 @@
         const links = [...within(internalLinks).map(link => [link, link]),
             ...within(relatedLinks).map(link => [link, link.querySelector(relatedTitle)])];
         for (const [link, host] of links) {
-            if (!host || claimed.has(link) || claimed.has(host) || !isEligible(host)) continue;
+            if (!host || claimed.has(link) || claimed.has(host) || !isEligible(host) || isCollapsed(link)) continue;
             const url = new URL(link.href);
             const target = pageKey(url, root);
             if (target === null) continue;
@@ -540,6 +557,14 @@
         get stats() {
             return Object.freeze({...stats});
         },
+    });
+    // Pill a sidebar branch when it is expanded (collapsed branches are skipped by apply()).
+    document.addEventListener("change", event => {
+        const box = event.target;
+        if (box instanceof HTMLInputElement && box.matches(expander) && box.checked && box.closest(sidebarTree)) {
+            const branch = box.closest("li")?.querySelector(":scope > ul");
+            if (branch) apply(branch);
+        }
     });
     // A page restored from the back-forward cache revalidates its data once (304 when unchanged).
     window.addEventListener("pageshow", event => {
