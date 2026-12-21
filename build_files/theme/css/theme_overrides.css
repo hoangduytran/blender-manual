@@ -509,8 +509,11 @@ a .i18n-native-hint {
 	font-weight: var(--i18n-hint-card-font-weight);
 }
 
-/* The delimiters stay in the text (copy, Find, screen readers) but take no space. */
-.reading-hint-delimiter {
+/* The delimiters stay in the text (copy, Find, screen readers) but take no space.
+   The card rule `.card dl dt a span` (font-size: 1.3em) is more specific than a bare
+   class, so the card selector is repeated here, or card titles show "[ pill ]". */
+.reading-hint-delimiter,
+.card dl dt a span.reading-hint-delimiter {
 	font-size: 0;
 }
 
@@ -523,7 +526,8 @@ a .i18n-native-hint {
 		padding: 0;
 		font-size: var(--i18n-hint-print-font-size);
 	}
-	.reading-hint-delimiter { font-size: inherit; }
+	.reading-hint-delimiter,
+	.card dl dt a span.reading-hint-delimiter { font-size: inherit; }
 }
 
 /* End English reading-hint pill. */
