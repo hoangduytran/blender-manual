@@ -104,8 +104,9 @@ def write_project(root: Path) -> None:
     (lc_messages / "messages.po").write_text(PO, encoding="utf-8")
 
 
-def build_app(root: Path, out_name: str, language: "str | None", fresh: bool = True, **overrides) -> Sphinx:
-    """Run an in-process HTML build; return the application.
+def build_app(root: Path, out_name: str, language: "str | None", fresh: bool = True, builder: str = "html",
+              **overrides) -> Sphinx:
+    """Run an in-process *builder* build; return the application.
 
     Sphinx keeps its translators for the whole process: ``sphinx.locale.init``
     only adds a later language as a fallback to the translator an earlier build
@@ -121,7 +122,7 @@ def build_app(root: Path, out_name: str, language: "str | None", fresh: bool = T
         confdir=str(root),
         outdir=str(root / out_name),
         doctreedir=str(root / f"{out_name}.doctrees"),
-        buildername="html",
+        buildername=builder,
         confoverrides=overrides,
         freshenv=fresh,
     )

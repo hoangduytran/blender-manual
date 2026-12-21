@@ -366,6 +366,9 @@ figure_language_filename = "{root}{ext}"
 # the browser through the client configuration (build_config.client_document),
 # never Sphinx, so toggling it re-reads and re-writes nothing.
 is_check_repeatable = _sv[RepeatableConf.IS_CHECK.value]
+# `GEN_REPEAT=1 make gettext` (the Makefile passes the tag): the gettext build
+# also writes the REPEAT list, untranslated, as <gettext output>/repeatable.po.
+is_repeatable_template = tags.has("gen_repeat")  # noqa: F821 (`tags` is injected by Sphinx)
 
 # shared_assets extension: centralise _static/_images under <build root>/shared
 # and reference them per language via symlink (the ~250 MB image set is copied

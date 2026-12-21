@@ -39,6 +39,7 @@ LOCK_FILE_MODE = 0o600                           # a new lock file is private
 
 SEARCH_INDEX_FILENAME: str = "searchindex.pkl.gz"
 HTML_BUILDER_NAME: str = "html"
+GETTEXT_BUILDER_NAME: str = "gettext"
 
 
 class ManualExtension(StrEnum):
@@ -365,11 +366,15 @@ class RepeatableConf(StrEnum):
     only that write: records are always extracted on translated HTML builds,
     so the environment and the MIHR commits never have gaps
     (``BF_CHECK_REPEATABLE=0`` turns it off for timing runs).
+    ``IS_TEMPLATE``: whether a gettext build also writes the catalogue with
+    every msgstr empty, for translators (``GEN_REPEAT=1 make gettext``, passed
+    as the Sphinx tag ``gen_repeat``; default off; no other build reads it).
     """
 
     PO_FILENAME = "repeatable_po_filename"
     MISMATCH_FILENAME = "repeatable_mismatch_filename"
     IS_CHECK = "is_check_repeatable"
+    IS_TEMPLATE = "is_repeatable_template"
 
 
 # The conf.py value that names each file.

@@ -15,7 +15,10 @@ translated HTML build it:
    on, the records are also stored as JSON in each environment commit
    (``repeatable_json``, ``REPEAT-JSON.md``).
 
-It is a no-op for the English/source build and for non-HTML builders.  Why the
+With ``is_repeatable_template`` (``GEN_REPEAT=1 make gettext``) a gettext build
+writes the same catalogue untranslated (:func:`write_repeatable_template`).
+
+It is otherwise a no-op for the English/source build and for non-HTML builders.  Why the
 read/write split (and why ``rawsource`` still yields the source msgid on a
 translated build) is documented in
 ``tests/20260622_141959_repeatable-record-sphinx-extension-plan.md``.
@@ -23,7 +26,7 @@ translated build) is documented in
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 import enum
 import hashlib
@@ -58,6 +61,7 @@ from repeatable_extract import (  # noqa: E402
 
 from common.constants import (  # type: ignore[import-not-found]  # noqa: E402
     FILE_ENCODING,
+    GETTEXT_BUILDER_NAME,
     HTML_SUFFIX,
     READING_HINTS_FILENAME,
     READING_HINTS_SCHEMA_VERSION,
@@ -417,6 +421,25 @@ def on_build_finished(app, exception) -> None:
     _write_artifacts(app, group_records_by_doc(all_records), revision, revision_time)
 
 
+def write_repeatable_template(app, exception) -> None:
+    """On a gettext build with ``is_repeatable_template``, write the catalogue with no translation.
+
+    The records are extracted from the doctrees Sphinx saved for every found
+    document, so an incremental build that read nothing still gives the whole
+    list, and nothing is added to the environment.
+    """
+    is_requested = app.builder.name == GETTEXT_BUILDER_NAME and app.config.is_repeatable_template
+    if exception is not None or not is_requested:
+        return
+    env = app.env
+    records = [
+        replace(record, msgstr="")
+        for docname in sorted(env.found_docs)
+        for record in extract_repeatable_records(env.get_doctree(docname), _build_context(app, docname))
+    ]
+    _write_artifacts(app, group_records_by_doc(records))
+
+
 def _reading_hints_path(app) -> Path:
     """Where this build keeps the browser's ``reading_hints.json``."""
     return Path(app.outdir) / READING_HINTS_FILENAME
@@ -501,8 +524,8 @@ def _write_artifacts(app, records_by_doc: dict, revision: "str | None" = None,
                      revision_time: "float | None" = None) -> None:
     """Write the PO catalogue and the reading-hint QA report atomically.
 
-    :param app: the Sphinx application of the translated HTML build.
-    :param records_by_doc: the stored records, grouped by document.
+    :param app: the Sphinx application of the translated HTML or gettext build.
+    :param records_by_doc: the records, grouped by document.
     :param revision: the REPEAT revision the catalogue's header names, or ``None``.
     :param revision_time: when that revision was made (seconds since the epoch),
         written as ``POT-Creation-Date`` so that regenerating the catalogue from
@@ -607,6 +630,7 @@ def setup(app):
         write are safe: records are merged at ``env-merge-info``.
     """
     app.add_config_value(RepeatableConf.IS_CHECK.value, True, _CONFIG_REBUILD_SCOPE, [bool])
+    app.add_config_value(RepeatableConf.IS_TEMPLATE.value, False, _CONFIG_REBUILD_SCOPE, [bool])
     for file, conf in REPEATABLE_FILE_CONF.items():
         app.add_config_value(conf.value, file.value, _CONFIG_REBUILD_SCOPE, [str])
     app.connect(SphinxEvent.DOCTREE_READ, on_doctree_read, priority=_DOCTREE_READ_PRIORITY)
@@ -614,6 +638,7 @@ def setup(app):
     app.connect(SphinxEvent.ENV_MERGE_INFO, on_env_merge_info)
     app.connect(SphinxEvent.ENV_UPDATED, on_env_updated)
     app.connect(SphinxEvent.BUILD_FINISHED, on_build_finished)
+    app.connect(SphinxEvent.BUILD_FINISHED, write_repeatable_template)
     return {
         "version": "1.2",
         # 6 (CP8 C4p-3): cached doctrees and env.tocs hold the retired reading-hint

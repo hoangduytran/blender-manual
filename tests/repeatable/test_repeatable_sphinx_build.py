@@ -307,3 +307,33 @@ def test_en_build_writes_no_catalogue_and_no_pill(project: Path):
     assert not list(outdir.glob("repeatable*"))
     html = (outdir / "index.html").read_text(encoding="utf-8")
     assert "i18n-en-hint" not in html
+
+
+# ---------------------------------------------------------------------------
+# Untranslated list of a gettext build (GEN_REPEAT=1 make gettext)
+# ---------------------------------------------------------------------------
+
+
+def _template_messages(outdir: Path) -> dict:
+    from sphinx_intl.catalog import load_po
+
+    return {message.id: message.string for message in load_po(str(outdir / "repeatable.po")) if message.id}
+
+
+@pytest.mark.parametrize("language", ["en", "vi"])
+def test_a_gettext_build_writes_the_whole_list_untranslated(project: Path, language: str):
+    """Every record's msgid, no msgstr, even for a language with translations or when nothing is read."""
+    expected = {record.msgid for records in fresh_records(project, "vi").values() for record in records}
+    build_app(project, "pot", language, builder="gettext")
+    outdir = Path(build_app(project, "pot", language, fresh=False, builder="gettext",
+                            is_repeatable_template=True).outdir)
+    messages = _template_messages(outdir)
+    assert set(messages) == expected
+    assert not any(messages.values())
+
+
+def test_the_untranslated_list_is_off_by_default_and_only_for_gettext(project: Path):
+    plain = Path(build_app(project, "pot", "en", builder="gettext").outdir)
+    html = Path(build_app(project, "en", "en", is_repeatable_template=True).outdir)
+    assert not (plain / "repeatable.po").exists()
+    assert not (html / "repeatable.po").exists()

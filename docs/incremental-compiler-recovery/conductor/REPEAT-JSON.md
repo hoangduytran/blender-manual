@@ -60,6 +60,22 @@ header comment and the find-replace reader ignores. The legacy export can be
 retired once the JSON and the derived PO are verified equivalent. The PO
 export (`repeatable.po`) is the translators' exchange format and stays.
 
+### Untranslated list from gettext (`GEN_REPEAT`, owner 2026-12-21)
+
+`GEN_REPEAT=1 make gettext` also writes the PO export with every msgstr
+empty, as `<build root>/gettext/repeatable.po`, for a separate batch
+translation. Nothing is translated during the build.
+
+- Owner: `repeatable_builder.write_repeatable_template`, through the same
+  extraction and `_write_artifacts` as the translated export. The records come
+  from the doctrees Sphinx saved, so the environment gains nothing, and the
+  file names no REPEAT revision.
+- Configuration: the Makefile's `gettext` target alone reads `GEN_REPEAT` and
+  passes the Sphinx tag `gen_repeat`; `conf.py` turns it into
+  `is_repeatable_template`. Default off (`0` is off); permanent. HTML builds
+  ignore it.
+- Tests: `tests/repeatable/test_repeatable_sphinx_build.py`, last section.
+
 ## 3. Measurements (Reduced Manual, `build/tests-t2/vi`)
 
 | Quantity | Value |

@@ -66,6 +66,11 @@ Environment Variables
   code without a catalogue is an error. Each language is built into
   build/<lang>/. The served language switcher lists every language on disk.
 
+- GEN_REPEAT
+  `GEN_REPEAT=1 make gettext` also writes the REPEAT list, untranslated, to
+  build/gettext/repeatable.po, for a later batch translation. Off by
+  default; 0 is off. Only the gettext target reads it.
+
 - BF_CHECK_REPEATABLE / IS_PILLING_REPEATABLE / BF_SHARED_* / BUILDDIR
   Further inputs to the same resolver; see tools/common/build_config.py.
   `make snapshot` prints the resolved configuration and what changed since
@@ -225,8 +230,9 @@ resources:
 
 
 # --- Translator workflow: monolithic blender_manual.pot --------------------
+# GEN_REPEAT=1 also writes the untranslated REPEAT list (see HELP_TEXT).
 gettext: .SPHINXBUILD_EXISTS
-	$(SPHINXBUILD) -M gettext "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) -t legacy_gettext $(O)
+	$(SPHINXBUILD) -M gettext "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) -t legacy_gettext $(if $(filter-out 0,$(GEN_REPEAT)),-t gen_repeat) $(O)
 
 epubpdf: .SPHINXBUILD_EXISTS
 	@$(SPHINXBUILD) -M epub "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
