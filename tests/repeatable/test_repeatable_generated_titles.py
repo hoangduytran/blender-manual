@@ -46,3 +46,18 @@ def test_a_todo_title_does_not_depend_on_an_earlier_build_language(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     test_a_todo_title_is_the_same_english_occurrence_in_every_language(project)
+
+
+def test_a_generated_field_label_keeps_its_english_msgid(tmp_path):
+    """The labels Sphinx writes for ``:arg:`` and ``:returns:`` are localized, never a source message."""
+    write_project(tmp_path)
+    (tmp_path / "child.rst").write_text(
+        "Child Page\n==========\n\n.. py:function:: noise(p, q)\n\n"
+        "   :arg p: Point.\n   :arg q: Other point.\n   :returns: Value.\n\n:Tham số: Written by the author.\n")
+    vi = fresh_records(tmp_path, "vi")["child"]
+    fields = [(record.msgid, record.msgstr) for record in vi if record.node_tagname == "field_name"]
+    assert ("Parameters", "Tham số") in fields
+    assert "Returns" in [msgid for msgid, _msgstr in fields]
+    assert [msgid for msgid, _msgstr in fields].count("Tham số") == 1   # the author's own field
+    english = fresh_records(tmp_path, "en-gb")["child"]
+    assert encode_document("child", "vi", vi)[0] == encode_document("child", "en-gb", english)[0]

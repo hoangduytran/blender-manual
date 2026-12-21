@@ -161,6 +161,12 @@ not a source message.
   lists the label as translated, as the page shows it. An empty msgstr
   would invite a translation the page could never show, since Sphinx
   translates the label from its own catalogue.
+- The field labels the Python domain writes in an object description
+  (`:arg:` gives "Parameters", "Tham số" in vi) follow the same rule. They
+  are recognised by the domain's own `PyFunction.doc_field_types` labels.
+  Only `render/cycles/osl/index.rst` has them, so `env_version` is
+  unchanged: a cached environment shows the English msgid once that page
+  is read again.
 - **Upgrade note:** `env_version` 4 (and 5, for the shown text) makes Sphinx re-read every document
   once per language after the upgrade (a full native build), and a Git pin
   recorded before it is refused by `BuildEnvironment.setup`, so the first

@@ -20,6 +20,7 @@ from babel.messages.catalog import Catalog
 from docutils import nodes
 from docutils.utils import unescape
 from sphinx import addnodes
+from sphinx.domains.python import PyFunction
 from sphinx.ext.todo import todo_node
 from sphinx.util.nodes import extract_messages
 
@@ -625,15 +626,32 @@ def _make_record(
 # as an untranslated message a translator could not change.
 _GENERATED_TITLES = ((todo_node, "Todo"),)
 
+# The same for the field labels the Python domain writes in an object
+# description, by the name of their ``PyFunction.doc_field_types`` entry. That
+# entry holds the text the page shows, whichever language Sphinx bound it to.
+_GENERATED_FIELDS = {"parameter": "Parameters", "variable": "Variables", "exceptions": "Raises",
+                     "returnvalue": "Returns", "returntype": "Return type"}
+
 
 def _generated_label(node: nodes.Element) -> str | None:
-    """The English label of a title Sphinx generated in the target language, or ``None``."""
+    """The English label of a title or field Sphinx generated in the target language, or ``None``.
+
+    A generated field name sits directly in an object description and reads as
+    Sphinx's own label, so an author's field elsewhere is never taken for one.
+    """
     parent = node.parent
     is_first_title = isinstance(node, nodes.title) and parent is not None and parent.index(node) == 0
     if is_first_title:
         for kind, label in _GENERATED_TITLES:
             if isinstance(parent, kind):
                 return label
+    is_object_field = (isinstance(node, nodes.field_name)
+                       and isinstance(node.parent.parent.parent, addnodes.desc_content))
+    if is_object_field:
+        text = node.astext()
+        for field in PyFunction.doc_field_types:
+            if text == str(field.label):
+                return _GENERATED_FIELDS.get(field.name)
     return None
 
 
@@ -648,7 +666,7 @@ def _direct_node_drafts(
 ) -> Iterator[RepeatableRecord]:
     """Yield records for allowlisted TextElement nodes via extract_messages.
 
-    A title Sphinx generates in the target language (``_GENERATED_TITLES``)
+    A label Sphinx generates in the target language (:func:`_generated_label`)
     is recorded under its English label as msgid, with the text the page
     shows as msgstr (``""`` when that is the English label). Other nodes
     keep their source msgid and :func:`node_msgstr`. Only messages
