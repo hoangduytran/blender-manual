@@ -401,11 +401,19 @@
     }
 
     /** The page whose toctree lists *link*: the current page in the body, the parent entry's page in the sidebar. */
+    /**
+     * The page whose toctree lists *link*: the page of the enclosing entry's link when
+     * the entry is nested (a body toctree shows the sub-index's own entries, whose
+     * captions may differ from their targets' titles), else the current page for a
+     * body toctree and the master document for the sidebar.
+     */
     function owningPage(link, page, root) {
-        if (link.closest(toctreeWrapper)) return page;
-        if (!link.closest(sidebarTree)) return null;
+        const wrapper = link.closest(toctreeWrapper);
+        const tree = wrapper ?? link.closest(sidebarTree);
+        if (!tree) return null;
         const parent = link.closest("li")?.parentElement?.closest("li")?.querySelector(":scope > a[href]");
-        return parent ? pageKey(new URL(parent.href), root) : INDEX_PAGE;
+        if (parent && tree.contains(parent)) return pageKey(new URL(parent.href), root);
+        return wrapper ? page : INDEX_PAGE;
     }
 
     function pillUnique(host, accepted, tally) {
