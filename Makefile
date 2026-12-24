@@ -174,13 +174,20 @@ html: .SPHINXBUILD_EXISTS
 # Kept as an alias: html and html-direct used to write to different places.
 html-direct: html
 
-# Live rebuild of BF_LANG with sphinx-autobuild's own server and browser.
+# Live rebuild of ONE language with sphinx-autobuild's own server and browser.
+# BF_LANG given on the make command line selects the language (--lang) and wins
+# over BF_LANGS. Otherwise the launcher serves the one language of BF_LANGS,
+# else of an environment BF_LANG, else English, and refuses several: use
+# `make liveall` for those. Make's own `BF_LANG ?= en` default and a BF_LANG
+# exported by your shell are not selections, so neither is passed as --lang.
+LIVEHTML_LANG_ARG = $(if $(filter command line,$(origin BF_LANG)),--lang "$(BF_LANG)",)
+
 livehtml:
-	@$(LAUNCHER) livehtml --lang "$(BF_LANG)" $(LAUNCHER_ARGS)
+	@$(LAUNCHER) livehtml $(LIVEHTML_LANG_ARG) $(LAUNCHER_ARGS)
 
 # Same, without opening a browser (pair with `make serve` in another terminal).
 livehtml-direct:
-	@$(LAUNCHER) livehtml --lang "$(BF_LANG)" --no-open $(LAUNCHER_ARGS)
+	@$(LAUNCHER) livehtml $(LIVEHTML_LANG_ARG) --no-open $(LAUNCHER_ARGS)
 
 # Build every configured language, then the PO-based search indexes.
 build: .SPHINXBUILD_EXISTS

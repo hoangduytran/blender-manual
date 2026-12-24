@@ -58,8 +58,10 @@ from common.build_config import (  # noqa: E402
     ServerConfig,
     diff_snapshots,
     format_diff,
+    requested_languages,
+    split_codes,
 )
-from common.constants import DEFAULT_BUILD_ROOT, ENV_BUILD_ROOT, FILE_ENCODING  # noqa: E402
+from common.constants import DEFAULT_BUILD_ROOT, DEFAULT_LANGUAGE, ENV_BUILD_ROOT, FILE_ENCODING  # noqa: E402
 from common.launcher_command import PREPARING_COMMANDS, LauncherCommand, LauncherExit  # noqa: E402
 from common.process_logging import configure_process_logging  # noqa: E402
 from translations.render_acknowledgement import RENDER_PROOF_ENV, run_sphinx  # noqa: E402
@@ -127,8 +129,11 @@ def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
 
     ``--langs`` (comma or space separated) wins over ``--lang``; ``--lang`` only
     narrows the language list for the single-language commands (html, livehtml,
-    resources). ``--local``/``--online`` set the intersphinx policy, ``--online``
-    winning when both are given. The server record from the environment is
+    resources). ``livehtml`` without ``--lang`` serves the one language of
+    ``--langs`` or the environment (:func:`livehtml_language`), recorded on
+    *args* as its ``--lang``; several are refused. ``--local``/``--online`` set
+    the intersphinx policy, ``--online`` winning when both are given. The
+    server record from the environment is
     overridden by ``--port``, ``--no-open`` and a non-blank ``--serve-opts``
     (split with :func:`shlex.split`). Nothing is written.
 
@@ -139,9 +144,14 @@ def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
     """
     environ = dict(os.environ)
     overrides: dict[str, object] = {ConfigInput.LIVE: args.command in LIVE_COMMANDS}
+    langs_option = list(split_codes(args.langs))
+    is_unselected_livehtml = args.command == LauncherCommand.LIVEHTML and not (args.lang or "").strip()
+    if is_unselected_livehtml:
+        # The effective --lang of livehtml, fixed here once: single_language() reads it.
+        args.lang = livehtml_language(langs_option or requested_languages(environ))
     is_single_language_request = bool(args.lang) and args.command in SINGLE_LANGUAGE_COMMANDS
-    if args.langs:
-        overrides[ConfigInput.LANGUAGES] = args.langs.replace(",", " ").split()
+    if langs_option:
+        overrides[ConfigInput.LANGUAGES] = langs_option
     elif is_single_language_request:
         overrides[ConfigInput.LANGUAGES] = [args.lang]
     if args.build_root:
@@ -163,6 +173,32 @@ def resolve(args: argparse.Namespace) -> MultiLanguageBuildConfig:
     )
     overrides[ConfigInput.SERVER] = server
     return MultiLanguageBuildConfig.from_environment(environ, PROJECT_ROOT, **overrides)
+
+
+def livehtml_language(requested: Sequence[str]) -> str:
+    """The one language ``livehtml`` serves when no ``--lang`` selects it.
+
+    Command policy of ``livehtml``, so it lives with the commands; reading the
+    request from the environment stays with :func:`common.build_config.requested_languages`.
+
+    ``livehtml`` serves exactly one language; ``liveall`` serves every selected one
+    (owner decision 2026-12-24 §1). A requested list naming one language selects
+    it; naming none selects English; naming several is refused rather than
+    silently serving only one of them.
+
+    :param requested: The codes of ``--langs`` or the environment (``BF_LANGS``, else
+        ``BF_LANG``), as given.
+    :returns: The language code.
+    :raises BuildConfigError: When *requested* names more than one language.
+    """
+    distinct = tuple(dict.fromkeys(requested))
+    if len(distinct) > 1:
+        raise BuildConfigError(
+            f"livehtml serves one language, but {' '.join(distinct)} were selected. "
+            f"Use `make liveall` to serve all of them, or choose one with "
+            f"BF_LANG=<code> (launcher: --lang <code>)."
+        )
+    return distinct[0] if distinct else DEFAULT_LANGUAGE
 
 
 def single_language(args: argparse.Namespace, config: MultiLanguageBuildConfig) -> str:

@@ -389,8 +389,14 @@ def _int(environ: Mapping[str, str], name: str, default: int) -> int:
         raise BuildConfigError(f"{name} must be an integer, got {raw!r}") from exc
 
 
-def _split_codes(raw: str | None) -> tuple[str, ...]:
-    """Split a language list given as ``"en vi"`` / ``"en,vi"`` / mixed."""
+def split_codes(raw: str | None) -> tuple[str, ...]:
+    """Split a language list given as ``"en vi"`` / ``"en,vi"`` / mixed.
+
+    The one parser of language lists (``BF_LANGS`` and the launcher's ``--langs``).
+
+    :param raw: The list as given, or ``None``.
+    :returns: The codes in the order given; ``()`` for ``None`` or blank text.
+    """
     if not raw:
         return ()
     return tuple(part for part in raw.replace(",", " ").split() if part)
@@ -982,10 +988,7 @@ class MultiLanguageBuildConfig:
         *overrides* are keyword arguments of :meth:`from_inputs` that win over
         the environment (used by the launcher for explicit CLI options).
         """
-        requested = _split_codes(environ.get(ENV_LANGUAGES))
-        if not requested:
-            single = _text(environ, ENV_LANGUAGE, "")
-            requested = (single,) if single else ()
+        requested = requested_languages(environ)
         inputs: dict[str, Any] = {
             ConfigInput.LANGUAGES: requested or None,
             ConfigInput.BUILD_ROOT: _text(environ, ENV_BUILD_ROOT, DEFAULT_BUILD_ROOT),
@@ -1593,11 +1596,28 @@ def format_diff(diff: ConfigDiff, languages: Sequence[str] = ()) -> str:
 # Entry point for conf.py
 # ---------------------------------------------------------------------------
 
+def requested_languages(environ: Mapping[str, str]) -> tuple[str, ...]:
+    """The languages the invocation's environment asks for, as given: ``BF_LANGS``, else ``BF_LANG``.
+
+    The one interpretation of these inputs (``MultiLanguageBuildConfig.from_environment``
+    builds on it). An empty tuple means nothing was requested, which the
+    configuration resolves to every available language.
+
+    :param environ: The invocation's environment.
+    :returns: The requested codes in the order given, duplicates kept; ``()`` when neither is set.
+    """
+    requested = split_codes(environ.get(ENV_LANGUAGES))
+    if requested:
+        return requested
+    single = _text(environ, ENV_LANGUAGE, "")
+    return (single,) if single else ()
+
+
 def requested_language(environ: Mapping[str, str]) -> str:
     """The language a child process was told to build (``BF_LANG``), default
-    English. The one sanctioned reader of that boundary variable besides the
-    ``conf.py`` entry point below; other tools call this instead of the
-    environment."""
+    English. With :func:`requested_languages` (the invocation's request) and the
+    ``conf.py`` entry point below, the only readers of that boundary variable;
+    other tools call these instead of the environment."""
     return _text(environ, ENV_LANGUAGE, "") or DEFAULT_LANGUAGE
 
 
